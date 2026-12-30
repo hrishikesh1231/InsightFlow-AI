@@ -1,38 +1,49 @@
 # InsightFlow AI
 
-An agentic enterprise intelligence platform that helps business users ask questions about their data in natural language and receive evidence-backed answers.
+InsightFlow AI is an agentic analytics platform intended to connect to different public and business datasets, understand their schemas and metrics, and answer natural-language questions with validated SQL, evidence, and visualizations.
 
-## Current status
+## Current implementation status
 
-The initial FastAPI service is being built. The first endpoints are:
+- FastAPI service and Neon PostgreSQL connectivity check.
+- SQLAlchemy business-domain example schema with Alembic migrations.
+- Connector registry with a public CSV URL preview adapter.
+- The CSV adapter inspects approved HTTPS sources; it does not import rows into PostgreSQL yet.
+- BigQuery, file upload, persistent dataset registration, schema profiling, semantic metadata, Text-to-SQL, and chart generation are planned, not implemented.
 
-- `GET /` — basic service information
-- `GET /health` — service health check
-- `GET /docs` — interactive OpenAPI documentation (provided by FastAPI)
+## Dataset connector API
 
-## Technology foundations
+List implemented connectors: GET /api/v1/connectors
 
-- Python 3.12
-- uv for project and dependency management
-- FastAPI for the HTTP API
-- Uvicorn as the ASGI server
-- Pydantic Settings for configuration (to be introduced when needed)
+Preview a publicly hosted CSV with POST /api/v1/datasets/preview:
+
+    {
+      "name": "Example public dataset",
+      "source_url": "https://raw.githubusercontent.com/OWNER/REPOSITORY/BRANCH/path/data.csv",
+      "connector_type": "public_csv_url"
+    }
+
+This is preview only; no database writes occur. The first adapter accepts HTTPS URLs only from raw.githubusercontent.com, does not follow redirects, limits downloads to 5 MB, and returns at most five sample rows.
 
 ## Run locally
 
-From the repository root:
+    uv sync
+    uv run uvicorn insightflow_ai.main:app --reload
 
-```powershell
-uv sync
-uv run uvicorn insightflow_ai.main:app --reload
-```
+Open http://127.0.0.1:8000/docs to try the API.
 
-Open:
+## Planned connector roadmap
 
-- http://127.0.0.1:8000/
-- http://127.0.0.1:8000/health
-- http://127.0.0.1:8000/docs
+1. Public CSV URL preview (implemented).
+2. CSV/Parquet upload and import into isolated PostgreSQL schemas/tables.
+3. BigQuery public dataset connector.
+4. Dataset registry with discovered schemas, relationships, and provenance.
+5. Semantic layer for business metric definitions.
+6. Safe Text-to-SQL and agent workflow, followed by evidence-backed charts and reports.
 
-## Engineering approach
+## Engineering and security principles
 
-We will build this incrementally: database foundation, schema and metric metadata, retrieval, safe text-to-SQL, agent orchestration, result verification, and finally the user interface and deployment. Each component will be introduced with tests and an explanation of its design trade-offs.
+- Treat dataset content and generated SQL as untrusted input.
+- Keep credentials out of source control.
+- Enforce database read-only permissions for analytics execution.
+- Apply URL allowlists, download limits, query timeouts, row limits, and tenant isolation where applicable.
+- Use Alembic migrations for application-owned schema changes.
