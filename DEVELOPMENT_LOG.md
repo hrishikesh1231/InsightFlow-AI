@@ -312,3 +312,31 @@ Copy this section for each meaningful development session and fill it in. Keep e
 - Preview a small CSV hosted on `raw.githubusercontent.com` through Swagger at `/docs`.
 - Add automated tests for URL allowlisting, size limits, malformed CSV, and successful preview before implementing persistent imports.
 - Then implement safe CSV/Parquet ingestion into isolated PostgreSQL schemas and a persistent dataset registry.
+
+
+### 2026-12-30 — Public CSV import into Neon added
+
+**Goal**
+- Extend the public CSV connector from preview-only inspection to bounded imports that can later be analysed with SQL.
+
+**Changes made**
+- Extended PublicCsvConnector with a bounded load() operation. It accepts CSV downloads up to 5 MB, at most 100 columns, and at most 20,000 data rows.
+- Added a service that normalizes external column headers, creates a uniquely named PostgreSQL table, inserts the CSV values, and registers dataset metadata in public_dataset_registry.
+- Added POST /api/v1/datasets/import and GET /api/v1/datasets endpoints, plus request/response schemas.
+- Updated README with API endpoints, limits, and implementation status.
+
+**Technical decisions and limitations**
+- Each import creates a new table with a generated identifier, so imports do not overwrite each other.
+- Raw CSV values are stored as text initially. Type inference and profiling should be implemented after import correctness is tested.
+- The dataset registry table is created idempotently by the import service using SQLAlchemy metadata; it is not yet managed by an Alembic revision. We should move it into a migration before treating the schema as production-ready.
+- The initial URL allowlist is intentionally narrow. Provider URL handling and redirect validation need further hardening before accepting arbitrary user-submitted URLs in a public deployment.
+
+**Verification status**
+- GitHub changes were committed.
+- The assistant did not run the application, download a dataset, execute the import, or verify the resulting Neon tables in this session. Local execution and data persistence remain unverified.
+
+**Next steps**
+- Pull latest main, run uv sync, and restart the API.
+- Use /docs to import a small CSV from raw.githubusercontent.com.
+- Check GET /api/v1/datasets and inspect the generated table in Neon.
+- Add tests for the import service and move the registry table definition into Alembic before expanding connectors.
