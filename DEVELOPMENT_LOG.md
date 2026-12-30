@@ -340,3 +340,46 @@ Copy this section for each meaningful development session and fill it in. Keep e
 - Use /docs to import a small CSV from raw.githubusercontent.com.
 - Check GET /api/v1/datasets and inspect the generated table in Neon.
 - Add tests for the import service and move the registry table definition into Alembic before expanding connectors.
+
+
+### 2026-12-30 — Initial React frontend added
+
+**Goal**
+- Add a usable visual interface so the developer can see and understand the backend capabilities as they are built.
+
+**Changes made**
+- Added a separate `frontend/` Vite + React application.
+- Added Tailwind CSS v4 through the Vite plugin and Lucide icons.
+- Added a workspace overview with dataset counts, row totals, connector availability, and Neon database status.
+- Added a dataset page with search, imported dataset metadata, and a details view.
+- Added a CSV import modal that calls the existing preview endpoint first and enables import only after a successful preview.
+- Added an Ask InsightFlow page as a clearly labelled placeholder. It does not submit questions because Text-to-SQL and the AI workflow are not implemented.
+- Added a small API client module and Vite development proxy for `/api` and `/health`, avoiding a local cross-origin setup while the frontend and backend run on separate ports.
+- Updated README with frontend startup instructions.
+
+**Technical decisions and trade-offs**
+- Kept frontend and backend in separate directories so each has its own dependencies and development server.
+- The browser calls the existing FastAPI endpoints; it does not connect directly to Neon or expose database credentials.
+- Used a Vite proxy for local development. A deployed frontend will need a configured API base URL and appropriate backend CORS settings.
+- The interface reflects only capabilities currently present in the API. Planned BigQuery and AI features are marked as planned/in development.
+
+**Verification status**
+- Frontend source files and documentation were committed to GitHub.
+- No npm install, Vite build, browser test, or end-to-end API flow was run by the assistant. Treat this frontend as committed source code that still requires local verification.
+- CSV import and preview behavior also remain subject to the earlier local verification step.
+
+**How to run locally**
+- Terminal 1: `uv run uvicorn insightflow_ai.main:app --reload`
+- Terminal 2: `cd frontend`, then `npm install` and `npm run dev`.
+- Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
+
+**Learning / interview topics**
+- React components, props, state, and effects.
+- How a frontend API client uses `fetch()` to call FastAPI endpoints.
+- Why the browser talks to the backend rather than directly to PostgreSQL.
+- How Vite's development proxy avoids local CORS configuration.
+- Difference between a working dataset import screen and a placeholder AI chat screen.
+
+**Next step**
+- Pull the latest `main`, install frontend dependencies, start both servers, and test the dashboard and CSV preview/import flow.
+- Fix any errors from the actual local run before adding more features.
