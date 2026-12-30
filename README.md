@@ -8,7 +8,27 @@ InsightFlow AI is an agentic analytics platform intended to connect to different
 - SQLAlchemy business-domain example schema with Alembic migrations.
 - Connector registry with a public CSV URL adapter.
 - Public CSV preview and import endpoints. Imports create uniquely named dataset tables and register dataset metadata.
+- React + Vite frontend with a workspace dashboard, dataset list/details, CSV preview/import flow, and a clearly marked placeholder for the future AI question workflow.
 - Imported CSV values are currently stored as text. Type inference, schema profiling, dataset deletion, BigQuery, semantic metadata, Text-to-SQL, and chart generation are not implemented yet.
+
+## Frontend
+
+The frontend lives in `frontend/`. It uses React, Vite, Tailwind CSS v4, and Lucide icons.
+
+Run the backend in one terminal:
+
+    uv sync
+    uv run uvicorn insightflow_ai.main:app --reload
+
+Run the frontend in a second terminal:
+
+    cd frontend
+    npm install
+    npm run dev
+
+Open the Vite URL shown in the terminal (normally http://localhost:5173). During local development, Vite proxies `/api` and `/health` requests to the FastAPI server at `http://127.0.0.1:8000`. To point the frontend at a separately hosted API, set `VITE_API_BASE_URL` to that API's base URL and configure backend CORS for the frontend origin.
+
+The Ask InsightFlow screen is intentionally a UI placeholder. Natural-language question answering is not implemented or connected yet.
 
 ## Dataset API
 
@@ -27,9 +47,8 @@ Example import request:
 
 The initial connector accepts HTTPS URLs from a small provider allowlist, does not follow redirects, limits downloads to 5 MB, 100 columns and 20,000 rows. It returns at most five rows for preview. Imported dataset tables receive generated names; source column headers are normalized and mapped in the registry. Each import creates a new table rather than overwriting an existing dataset.
 
-## Run locally
+## Backend local run
 
-    git pull origin main
     uv sync
     uv run uvicorn insightflow_ai.main:app --reload
 
