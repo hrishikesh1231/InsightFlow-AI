@@ -283,3 +283,32 @@ Copy this section for each meaningful development session and fill it in. Keep e
 
 **Next steps**
 - Small, concrete tasks for the next session.
+
+
+### 2026-12-30 — Multi-dataset connector foundation added
+
+**Goal**
+- Begin moving InsightFlow AI from a fixed sample commerce schema toward a platform that can connect to different public datasets.
+
+**Changes made**
+- Added a connector contract and registry under `src/insightflow_ai/connectors/`.
+- Added a public CSV URL preview adapter and Pydantic request/response schemas.
+- Added `GET /api/v1/connectors` and `POST /api/v1/datasets/preview` endpoints.
+- Added HTTPX as the asynchronous HTTP client dependency.
+- Updated README to distinguish implemented and planned capabilities.
+
+**Safety and scope**
+- The CSV adapter permits HTTPS URLs only from `raw.githubusercontent.com`, rejects credentials/custom ports, does not follow redirects, limits downloads to 5 MB, and returns at most five sample rows.
+- Previewing a dataset does not persist data to Neon. This is the first connector milestone, not a full import pipeline.
+- The commerce tables remain a sample business schema. The sample seeder has not been run as part of this work.
+
+**Verification status**
+- Files were committed through GitHub.
+- No local dependency sync, API request, automated test, CSV fetch, or database import was executed by the assistant in this session. The new endpoints and connector require local verification.
+
+**Next steps**
+- Pull the latest `main` and run `uv sync`.
+- Start FastAPI and check `GET /api/v1/connectors`.
+- Preview a small CSV hosted on `raw.githubusercontent.com` through Swagger at `/docs`.
+- Add automated tests for URL allowlisting, size limits, malformed CSV, and successful preview before implementing persistent imports.
+- Then implement safe CSV/Parquet ingestion into isolated PostgreSQL schemas and a persistent dataset registry.
