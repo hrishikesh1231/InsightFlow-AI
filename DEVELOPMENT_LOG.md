@@ -134,6 +134,44 @@ Security principles:
 - Add safe environment configuration and connect the application to Neon PostgreSQL using SQLAlchemy.
 - Add a database health check and tests; do not treat the API's current `/health` response as proof that the database is healthy.
 
+
+### 2026-12-30 — Neon and SQLAlchemy connection foundation added
+
+**Goal**
+- Prepare the backend to connect to the Neon PostgreSQL database using SQLAlchemy.
+
+**Changes made**
+- Added SQLAlchemy 2.x and Psycopg 3 (binary distribution) to project dependencies in `pyproject.toml`.
+- Added `src/insightflow_ai/config.py`:
+  - Defines typed application settings with Pydantic Settings.
+  - Loads `DATABASE_URL` from the environment and local `.env`.
+  - Caches the settings instance.
+- Added `src/insightflow_ai/database.py`:
+  - Creates and caches a SQLAlchemy engine.
+  - Enables `pool_pre_ping` to check pooled connections before use.
+  - Defines a session factory and a generator dependency that closes each session.
+- Added a safe `.env.example` template. Real credentials must remain in the ignored local `.env` file.
+- Added `GET /health/db` to execute `SELECT 1` and report database connectivity. It returns HTTP 503 with a generic message if a SQLAlchemy database operation fails.
+- The repository's `.gitignore` excludes local environment files.
+
+**Technical decisions**
+- Use Psycopg 3 as the PostgreSQL driver and SQLAlchemy 2.x for connection/session management.
+- Keep settings, database infrastructure, and HTTP routes in separate modules.
+- Use a pooled Neon connection string for the API.
+- Do not expose connection strings or low-level database errors in HTTP responses.
+
+**Verification status**
+- Changes were committed to GitHub.
+- The developer has created a local `.env` file, but has not yet reported running `uv sync` with the new dependencies or calling `/health/db`.
+- Database connectivity is therefore **not yet verified**. Do not describe Neon as connected until the endpoint returns HTTP 200.
+- The actual local `.env` file is intentionally not committed.
+
+**Next steps**
+- Pull the latest `main` branch.
+- Run `uv sync` to install SQLAlchemy and Psycopg and refresh the lockfile.
+- Restart the API and call `/health/db`.
+- If the connection fails, inspect the local connection URL format and Neon credentials without sharing the secret.
+
 ---
 
 ## Ongoing session log template
