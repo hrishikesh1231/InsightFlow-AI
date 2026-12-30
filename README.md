@@ -6,15 +6,18 @@ InsightFlow AI is an agentic analytics platform intended to connect to different
 
 - FastAPI service and Neon PostgreSQL connectivity check.
 - SQLAlchemy business-domain example schema with Alembic migrations.
-- Connector registry with a public CSV URL preview adapter.
-- The CSV adapter inspects approved HTTPS sources; it does not import rows into PostgreSQL yet.
-- BigQuery, file upload, persistent dataset registration, schema profiling, semantic metadata, Text-to-SQL, and chart generation are planned, not implemented.
+- Connector registry with a public CSV URL adapter.
+- Public CSV preview and import endpoints. Imports create uniquely named dataset tables and register dataset metadata.
+- Imported CSV values are currently stored as text. Type inference, schema profiling, dataset deletion, BigQuery, semantic metadata, Text-to-SQL, and chart generation are not implemented yet.
 
-## Dataset connector API
+## Dataset API
 
-List implemented connectors: GET /api/v1/connectors
+- GET /api/v1/connectors — list implemented connector types.
+- POST /api/v1/datasets/preview — inspect a public CSV without storing it.
+- POST /api/v1/datasets/import — import a bounded public CSV into Neon.
+- GET /api/v1/datasets — list imported dataset metadata.
 
-Preview a publicly hosted CSV with POST /api/v1/datasets/preview:
+Example import request:
 
     {
       "name": "Example public dataset",
@@ -22,25 +25,26 @@ Preview a publicly hosted CSV with POST /api/v1/datasets/preview:
       "connector_type": "public_csv_url"
     }
 
-This is preview only; no database writes occur. The first adapter accepts HTTPS URLs only from raw.githubusercontent.com, does not follow redirects, limits downloads to 5 MB, and returns at most five sample rows.
+The initial connector accepts HTTPS URLs from a small provider allowlist, does not follow redirects, limits downloads to 5 MB, 100 columns and 20,000 rows. It returns at most five rows for preview. Imported dataset tables receive generated names; source column headers are normalized and mapped in the registry. Each import creates a new table rather than overwriting an existing dataset.
 
 ## Run locally
 
+    git pull origin main
     uv sync
     uv run uvicorn insightflow_ai.main:app --reload
 
-Open http://127.0.0.1:8000/docs to try the API.
+Open http://127.0.0.1:8000/docs to try the API. Ensure your local .env contains a valid DATABASE_URL before importing; never commit database credentials.
 
-## Planned connector roadmap
+## Planned roadmap
 
-1. Public CSV URL preview (implemented).
-2. CSV/Parquet upload and import into isolated PostgreSQL schemas/tables.
+1. Public CSV preview and import (implemented; requires local verification).
+2. Add tests, stronger provider-specific URL validation, import management, and schema profiling.
 3. BigQuery public dataset connector.
-4. Dataset registry with discovered schemas, relationships, and provenance.
+4. Dataset registry enhancements: relationships, data types, and provenance.
 5. Semantic layer for business metric definitions.
 6. Safe Text-to-SQL and agent workflow, followed by evidence-backed charts and reports.
 
-## Engineering and security principles
+## Security and engineering principles
 
 - Treat dataset content and generated SQL as untrusted input.
 - Keep credentials out of source control.
