@@ -172,6 +172,29 @@ Security principles:
 - Restart the API and call `/health/db`.
 - If the connection fails, inspect the local connection URL format and Neon credentials without sharing the secret.
 
+
+### 2026-12-30 — Neon database connectivity verified
+
+**Verification performed by the developer**
+- Pulled the latest repository changes and ran the dependency sync/startup workflow.
+- Called `GET /health/db` on the local API.
+- Received:
+  ```json
+  {
+    "status": "healthy",
+    "database": "connected"
+  }
+  ```
+
+**Result**
+- The application successfully established a connection to Neon PostgreSQL and executed the health-check query (`SELECT 1`).
+- This verifies basic database connectivity from the local development environment.
+- It does not yet verify ORM model persistence, schema migrations, application-level transactions, or production deployment connectivity.
+
+**Next step**
+- Define the first relational business-data schema and implement it with SQLAlchemy models.
+- Add controlled schema creation/migrations and tests before using the data for Text-to-SQL.
+
 ---
 
 ## Ongoing session log template
