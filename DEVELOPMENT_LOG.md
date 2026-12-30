@@ -229,6 +229,27 @@ Security principles:
 - Inspect the four tables in Neon.
 - Add seed data and database tests only after the migration succeeds.
 
+
+### 2026-12-30 — Deterministic commerce sample-data seeder added
+
+**Goal**
+- Populate the migrated commerce schema with a small dataset for future SQL and Text-to-SQL exercises.
+
+**Changes made**
+- Added `src/insightflow_ai/seed.py` with five customers, six products, eight orders, and fourteen order items.
+- Uses `Decimal` for monetary values and timezone-aware UTC order timestamps.
+- Uses ORM relationships to associate orders with customers and order items with products.
+- Wraps the operation in a transaction using the SQLAlchemy session factory.
+- Includes a safety guard: if any of the four business tables already contain rows, the script skips rather than mixing or duplicating sample records.
+
+**Verification status**
+- The seeder has been committed to GitHub.
+- It has not yet been run by the developer, so the Neon row counts remain unverified.
+- The script intentionally does not delete or overwrite existing business data.
+
+**Next step**
+- Pull the latest code, run `uv run python -m insightflow_ai.seed`, and verify the reported counts in Neon.
+
 ---
 
 ## Ongoing session log template
