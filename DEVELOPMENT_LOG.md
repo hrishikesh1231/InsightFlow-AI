@@ -195,6 +195,40 @@ Security principles:
 - Define the first relational business-data schema and implement it with SQLAlchemy models.
 - Add controlled schema creation/migrations and tests before using the data for Text-to-SQL.
 
+
+### 2026-12-30 — Initial commerce schema and Alembic migration added
+
+**Goal**
+- Define a relational sample dataset that will later support schema retrieval and natural-language Text-to-SQL.
+
+**Changes made**
+- Added SQLAlchemy 2.x typed ORM models in `src/insightflow_ai/models.py`:
+  - `Customer`: unique email and city index.
+  - `Product`: unique SKU, non-negative price constraint, and category index.
+  - `Order`: customer foreign key, allowed-status check constraint, and order-date index.
+  - `OrderItem`: order/product foreign keys, positive-quantity and non-negative-price constraints, and unique order/product pair.
+- Added Alembic as a dependency.
+- Added `alembic.ini`, migration environment, revision template, and initial migration under `migrations/`.
+- The initial migration creates the four business tables and their constraints/indexes.
+- Kept the SQLAlchemy engine/session setup separate from the ORM model definitions.
+
+**Technical decisions**
+- Use `Numeric(12, 2)` for monetary values rather than floating-point types.
+- Store `unit_price` on each order item as a purchase-time snapshot so historical order values are not changed by later product price updates.
+- Use database constraints and foreign keys to protect data integrity.
+- Use Alembic migrations to version schema changes; do not use `Base.metadata.create_all()` as the schema deployment strategy.
+
+**Verification status**
+- Source files and migration were committed to GitHub.
+- The developer has not yet pulled these changes, installed Alembic, or applied the migration to Neon.
+- Table creation and migration execution are therefore **not yet verified**.
+
+**Next steps**
+- Pull `main` and run `uv sync`.
+- Apply the initial migration with `uv run alembic upgrade head`.
+- Inspect the four tables in Neon.
+- Add seed data and database tests only after the migration succeeds.
+
 ---
 
 ## Ongoing session log template
