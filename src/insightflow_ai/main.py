@@ -6,7 +6,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from insightflow_ai.connectors.registry import connector_registry
 from insightflow_ai.database import get_engine
-from insightflow_ai.schemas.datasets import DatasetPreviewRequest, DatasetPreviewResponse
+from insightflow_ai.schemas.datasets import DatasetImportRequest, DatasetImportResponse, DatasetPreviewRequest, DatasetPreviewResponse
+from insightflow_ai.services.dataset_import import import_public_csv, list_imported_datasets
 
 app = FastAPI(title="InsightFlow AI", description="An agentic enterprise intelligence platform.", version="0.1.0")
 
@@ -37,7 +38,7 @@ def list_connectors() -> dict[str, list[str]]:
 
 @app.post("/api/v1/datasets/preview", response_model=DatasetPreviewResponse, tags=["Datasets"])
 async def preview_public_dataset(request: DatasetPreviewRequest) -> DatasetPreviewResponse:
-    """Connect to an approved public CSV URL and inspect a bounded sample."""
+    """Preview a public CSV without writing it to the database."""
     try:
         connector = connector_registry.get(request.connector_type)
         preview = await connector.preview(str(request.source_url))
@@ -45,11 +46,29 @@ async def preview_public_dataset(request: DatasetPreviewRequest) -> DatasetPrevi
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail="Could not retrieve or inspect the public dataset.") from exc
-    return DatasetPreviewResponse(
-        name=request.name,
-        connector_type=request.connector_type,
-        columns=preview.columns,
-        sample_rows=preview.sample_rows,
-        row_count_scanned=preview.row_count_scanned,
-        truncated=preview.truncated,
-    )
+    return DatasetPreviewResponse(name=request.name, connector_type=request.connector_type, columns=preview.columns, sample_rows=preview.sample_rows, row_count_scanned=preview.row_count_scanned, truncated=preview.truncated)
+
+@app.post("/api/v1/datasets/import", response_model=DatasetImportResponse, tags=["Datasets"])
+async def import_dataset(request: DatasetImportRequest) -> DatasetImportResponse:
+    """Download a bounded public CSV and persist it as an isolated dataset table."""
+    if request.connector_type != "public_csv_url":
+        raise HTTPException(status_code=400, detail="Unsupported connector type.")
+    try:
+        connector = connector_registry.get(request.connector_type)
+        columns, rows = await connector.load(str(request.source_url))
+        result = import_public_csv(request.name, str(request.source_url), columns, rows)
+        return DatasetImportResponse(**result)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Dataset could not be saved to the database.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Could not retrieve or import the public dataset.") from exc
+
+@app.get("/api/v1/datasets", tags=["Datasets"])
+def get_imported_datasets() -> list[dict]:
+    """List imported datasets and their registered metadata."""
+    try:
+        return list_imported_datasets()
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Dataset registry is unavailable.") from exc
