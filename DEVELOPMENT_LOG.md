@@ -101,6 +101,39 @@ Security principles:
 - Add the database foundation: Neon PostgreSQL connection, SQLAlchemy engine/session lifecycle, typed settings, and a small tested database health check.
 - Explain relational database concepts, connection pooling, ORM vs raw SQL, and transactions before relying on them.
 
+
+### 2026-12-30 — Local API startup verified
+
+**Goal**
+- Run the initial FastAPI application locally and confirm that its starter endpoints are reachable.
+
+**Verification performed by the developer**
+- Started the development server from `E:\InsightFlow AI` with:
+  ```powershell
+  uv run uvicorn insightflow_ai.main:app --reload
+  ```
+- Uvicorn reported that the server was running at `http://127.0.0.1:8000` and that application startup completed.
+- Browser requests returned:
+  - `GET /` — `200 OK`
+  - `GET /health` — `200 OK`
+  - `GET /docs` — `200 OK`
+  - `GET /openapi.json` — `200 OK`
+- `GET /favicon.ico` returned `404 Not Found`. This is expected for now because no favicon route or static asset has been configured; it does not affect API functionality.
+
+**Verification status**
+- The developer successfully started the local API and manually reached the root, health, and Swagger documentation endpoints.
+- This confirms basic local startup and route availability only.
+- Database connectivity, automated tests, and production readiness have not yet been verified.
+
+**Concepts reinforced**
+- HTTP `200 OK` indicates that the request was successfully handled.
+- FastAPI exposes interactive Swagger documentation at `/docs` and an OpenAPI schema at `/openapi.json`.
+- Uvicorn's `--reload` option watches source files and restarts the development server when code changes.
+
+**Next step**
+- Add safe environment configuration and connect the application to Neon PostgreSQL using SQLAlchemy.
+- Add a database health check and tests; do not treat the API's current `/health` response as proof that the database is healthy.
+
 ---
 
 ## Ongoing session log template
