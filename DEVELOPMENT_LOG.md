@@ -1,0 +1,136 @@
+# InsightFlow AI — Development Log
+
+> Purpose: maintain a chronological, honest record of the project's implementation, technical decisions, tests, problems, and learning outcomes. Update this file at the end of every meaningful development session.
+
+## Project overview
+
+**InsightFlow AI** is an agentic enterprise intelligence platform. It aims to let business users ask questions about company data in natural language and receive answers supported by validated, read-only SQL results, explanations, and visualizations.
+
+The project is being developed as both a working engineering portfolio project and a structured learning exercise. Every major component should be understood well enough to explain and defend in a software engineering interview.
+
+## Current technology direction
+
+| Area | Technology | Intended responsibility |
+|---|---|---|
+| Language | Python 3.12 | Backend and AI workflows |
+| Package management | uv | Environments, dependencies, lockfile |
+| API | FastAPI | HTTP endpoints |
+| ASGI server | Uvicorn | Run the API |
+| Settings | Pydantic Settings | Typed application configuration |
+| Database | Neon PostgreSQL | Relational application and analytics data |
+| ORM / SQL access | SQLAlchemy | Database connectivity and persistence |
+| Retrieval | pgvector + embeddings | Retrieve relevant schema and business definitions |
+| LLM | OpenAI API | Natural-language understanding and generation |
+| Agent orchestration | LangGraph | Stateful, controlled agent workflow |
+| SQL parsing | SQLGlot | Parse and inspect generated SQL |
+| Frontend (planned) | React + Vite | Chat and analytics dashboard |
+| Visualization (planned) | Recharts | Charts and data presentation |
+| Deployment (planned) | Docker, GitHub Actions, hosting provider | Packaging and delivery |
+
+Technology choices are provisional until implemented and evaluated. Do not claim a component is implemented merely because it appears in this plan.
+
+## Architecture direction
+
+Target request flow:
+
+1. User submits a business question.
+2. The system identifies the relevant data sources, schema, relationships, and metric definitions.
+3. Retrieval supplies relevant context to the generation workflow.
+4. An LLM proposes SQL using that context.
+5. Deterministic validation checks the SQL and enforces query restrictions.
+6. A restricted database role executes approved read-only queries with resource limits.
+7. Result verification checks whether the returned data supports the proposed answer.
+8. The system produces an evidence-backed explanation and, where useful, a chart.
+
+Security principles:
+- Never trust an LLM-generated query solely because the model says it is safe.
+- Enforce read-only permissions in the database, not only in prompts.
+- Apply tenant isolation, query timeouts, row limits, and appropriate access controls.
+- Keep secrets in environment variables or a secret manager; never commit API keys or passwords.
+- Log useful operational metadata, but do not log credentials or unnecessary sensitive customer data.
+
+---
+
+## Development history
+
+### 2026-12-30 — Repository inspection and initial API foundation
+
+**Repository:** `hrishikesh1231/InsightFlow-AI`  
+**Branch:** `main`
+
+**Repository state found**
+- Existing `pyproject.toml` configured the project as `insightflow-ai`.
+- Python requirement was already set to `>=3.12`.
+- `.python-version` contained `3.12`.
+- `uv.lock` already existed.
+- Existing dependencies included FastAPI, Uvicorn (standard extras), and Pydantic Settings.
+- Existing package layout used the `src/` layout: `src/insightflow_ai/`.
+- The package already contained `__init__.py`; the README was empty.
+
+**Changes made**
+- Added `src/insightflow_ai/main.py`.
+  - Created the FastAPI application object named `app`.
+  - Added `GET /` returning basic service information.
+  - Added `GET /health` returning a basic health status.
+  - Set API title, description, and version metadata.
+- Populated this README with project overview, current status, technology direction, and local run instructions.
+
+**Important decisions**
+- Kept the existing `src/insightflow_ai` package layout instead of creating a competing `app/` package.
+- Kept the existing uv and dependency setup instead of reinitializing the project.
+- Introduced only the first API entry point; database and AI dependencies will be added when their implementation begins.
+
+**Verification status**
+- GitHub file contents were checked after the changes.
+- The application has **not yet been run locally or covered by automated tests** as part of this session.
+- Local verification instructions:
+  ```powershell
+  uv sync
+  uv run uvicorn insightflow_ai.main:app --reload
+  ```
+- Manually check `http://127.0.0.1:8000/`, `http://127.0.0.1:8000/health`, and `http://127.0.0.1:8000/docs`.
+
+**Learning / interview topics**
+- Difference between FastAPI (application/framework) and Uvicorn (ASGI server).
+- Meaning of ASGI.
+- How FastAPI route decorators map HTTP methods and paths to Python functions.
+- How the `src/` package layout affects the import path used by Uvicorn.
+
+**Next step**
+- Confirm the API runs locally.
+- Add the database foundation: Neon PostgreSQL connection, SQLAlchemy engine/session lifecycle, typed settings, and a small tested database health check.
+- Explain relational database concepts, connection pooling, ORM vs raw SQL, and transactions before relying on them.
+
+---
+
+## Ongoing session log template
+
+Copy this section for each meaningful development session and fill it in. Keep entries chronological (newest first or append consistently; this file currently uses chronological append).
+
+### YYYY-MM-DD — Short session title
+
+**Goal**
+- What problem or capability was being implemented?
+
+**Concepts learned**
+- What concepts were explained and understood?
+
+**Changes made**
+- Files created or modified.
+- Important functions, classes, endpoints, migrations, or workflows added.
+
+**Technical decisions and trade-offs**
+- What was chosen, why, and what alternatives were considered?
+
+**Tests and verification**
+- Commands/tests run and their actual results.
+- Clearly identify anything not yet tested.
+
+**Issues and resolutions**
+- Errors encountered and how they were diagnosed or fixed.
+
+**Interview preparation**
+- Questions practiced and concise explanations the developer can give.
+
+**Next steps**
+- Small, concrete tasks for the next session.
