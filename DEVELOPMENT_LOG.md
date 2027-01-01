@@ -34,3 +34,32 @@
 - Test empty columns, numeric-looking text, dates, booleans, nulls, and duplicate values.
 - Add unit and integration tests, then expose the profile in the React dataset details view.
 - Use the resulting metadata as input to the semantic catalog and later RAG retrieval.
+
+
+### 2027-01-01 — Semantic catalog foundation added
+
+**Goal**
+- Add a business-meaning layer between physical dataset profiling and future retrieval/Text-to-SQL.
+
+**Changes made**
+- Added `services/semantic_catalog.py` with persistence and retrieval for dataset-level and column-level definitions.
+- Added semantic catalog request/response schemas.
+- Added `GET /api/v1/datasets/{dataset_id}/semantic-catalog` to read profile data enriched with saved business definitions.
+- Added `POST /api/v1/datasets/{dataset_id}/semantic-catalog` to save a dataset description and column definitions.
+- Column definitions support a business name, description, semantic type, and synonyms.
+- Validates that supplied original column names exist in the selected imported dataset and rejects duplicates.
+- Stores definitions separately from raw imported data; omitted column definitions are left unchanged.
+
+**Why this matters**
+- A database schema says what columns are called and how they are stored. A semantic catalog records what those columns mean to the business.
+- This context will later be retrieved for relevant natural-language questions and supplied to the SQL-generation stage.
+- Definitions are user-provided at this stage. The application does not invent business meaning from a column name.
+
+**Verification status**
+- Changes are committed on `feature/semantic-catalog`.
+- The assistant has not executed the endpoints against the user's Neon database or run automated tests. Local verification is required.
+
+**Next steps**
+- Test creating and retrieving a semantic catalog for an imported dataset.
+- Add tests for unknown columns, duplicate column definitions, and repeated updates.
+- Then add relationship and metric definitions before implementing retrieval-augmented Text-to-SQL.
