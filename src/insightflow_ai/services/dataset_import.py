@@ -11,6 +11,11 @@ REGISTRY_TABLE = "public_dataset_registry"
 
 
 def _registry(metadata: MetaData) -> Table:
+    """Return the registry table, defining it only once per MetaData."""
+    existing = metadata.tables.get(f"public.{REGISTRY_TABLE}") or metadata.tables.get(REGISTRY_TABLE)
+    if existing is not None:
+        return existing
+
     return Table(
         REGISTRY_TABLE, metadata,
         Column("id", String(32), primary_key=True),
