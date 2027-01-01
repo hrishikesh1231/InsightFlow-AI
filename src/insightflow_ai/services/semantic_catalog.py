@@ -136,6 +136,31 @@ def _suggest_column_semantics(column: dict) -> dict:
     }
 
 
+def generate_semantic_catalog(dataset_id: str) -> dict:
+    """Generate and persist conservative semantic metadata after dataset import."""
+    profile = profile_dataset(dataset_id)
+    suggestions = [_suggest_column_semantics(column) for column in profile["columns"]]
+    payload = {
+        "business_name": profile["name"],
+        "description": (
+            f"Imported dataset '{profile['name']}' with {profile['row_count']} rows "
+            f"and {len(profile['columns'])} columns. Description inferred from dataset "
+            "structure and profiling; business meaning may be incomplete."
+        ),
+        "columns": [
+            {
+                "original_name": column["name"],
+                "business_name": suggestion["business_name"],
+                "description": suggestion["description"],
+                "semantic_type": suggestion["semantic_type"],
+                "synonyms": suggestion["synonyms"],
+            }
+            for column, suggestion in zip(profile["columns"], suggestions, strict=True)
+        ],
+    }
+    return save_semantic_catalog(dataset_id, payload)
+
+
 def get_semantic_catalog(dataset_id: str) -> dict:
     """Return business definitions alongside the profiled physical columns."""
     engine = get_engine()
