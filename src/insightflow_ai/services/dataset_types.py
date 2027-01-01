@@ -108,6 +108,7 @@ def apply_type_conversion(dataset_id: str) -> dict:
     metadata = MetaData()
     registry = _registry(metadata)
     type_registry = _type_registry(metadata, registry)
+    metadata.create_all(engine, tables=[type_registry])
 
     with engine.begin() as connection:
         dataset, raw_table, rows = _load_dataset(connection, dataset_id)
