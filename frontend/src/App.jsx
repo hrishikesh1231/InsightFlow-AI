@@ -164,18 +164,14 @@ function DatasetDetail({ dataset, onBack, onDeleted }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [typePreview, setTypePreview] = useState(null);
-  const [typeResult, setTypeResult] = useState(null);
-  const [applyingTypes, setApplyingTypes] = useState(false);
 
   useEffect(() => {
     let active = true;
     setLoadingDetail(true);
-    Promise.all([api.profile(dataset.id), api.semanticCatalog(dataset.id), api.typeConversionPreview(dataset.id)])
-      .then(([profileData, semanticData, conversionData]) => {
+    Promise.all([api.profile(dataset.id), api.semanticCatalog(dataset.id)])
+      .then(([profileData, semanticData]) => {
         if (!active) return;
         setProfile(profileData);
-        setTypePreview(conversionData);
         setForm({
           business_name: semanticData.business_name || "",
           description: semanticData.description || `Imported dataset: ${dataset.name}`,
@@ -221,20 +217,6 @@ function DatasetDetail({ dataset, onBack, onDeleted }) {
     finally { setSaving(false); }
   }
 
-  async function createTypedCopy() {
-    const invalidTotal = typePreview.columns.reduce((sum, column) => sum + column.invalid_count, 0);
-    const message = invalidTotal
-      ? "There are " + invalidTotal + " non-empty values that cannot be converted. They will become NULL in the typed copy. The raw source table will remain unchanged. Continue?"
-      : "Create a typed analytics copy? Your original imported table will remain unchanged."; 
-    if (!window.confirm(message)) return;
-    setApplyingTypes(true); setError(""); setNotice("");
-    try {
-      const result = await api.applyTypeConversion(dataset.id);
-      setTypeResult(result);
-      setNotice("Typed analytics copy created. Original raw data was preserved.");
-    } catch (err) { setError(err.message); }
-    finally { setApplyingTypes(false); }
-  }
   async function removeDataset() {
     const confirmed = window.confirm(`Permanently delete "${dataset.name}" and its imported table? This cannot be undone.`);
     if (!confirmed) return;
@@ -257,13 +239,11 @@ function DatasetDetail({ dataset, onBack, onDeleted }) {
         <div className="hint-banner">Type inference describes the values; it does not change PostgreSQL column types. Imported CSV values are still stored as text.</div>
       </div>
       <div className="panel workspace-panel type-conversion-panel">
-        <div className="table-header"><div><strong>Data types &amp; validation</strong><p className="panel-subtitle">InsightFlow scans all imported rows, not just the five displayed samples, before proposing database types.</p></div><span>{typePreview?.row_count ?? 0} rows checked</span></div>
-        {typePreview && <>
-          <div className="responsive-table"><table><thead><tr><th>COLUMN</th><th>PROPOSED TYPE</th><th>VALID</th><th>INVALID</th><th>EMPTY</th></tr></thead><tbody>{typePreview.columns.map(column => <tr key={column.database_name}><td>{column.name}</td><td><span className="type-pill">{column.inferred_type}</span></td><td>{column.valid_count.toLocaleString()}</td><td>{column.invalid_count ? <span className="invalid-count">{column.invalid_count.toLocaleString()}</span> : "0"}</td><td>{column.null_count.toLocaleString()}</td></tr>)}</tbody></table></div>
-          {typePreview.safe_to_apply ? <div className="hint-banner">All non-empty values passed the proposed type conversion checks.</div> : <div className="warning-banner">Some non-empty values cannot be converted. If you create the typed copy, those values will become NULL there. The original raw table will remain unchanged.</div>}
-          {typeResult ? <div className="success-message"><Check size={15}/>Typed table created: <code>{typeResult.typed_table_name}</code>. The raw table is preserved.</div> : <div className="type-action-row"><span className="panel-subtitle">Creates a separate analytics-ready table; does not modify the imported CSV table.</span><button className="primary-button" type="button" onClick={createTypedCopy} disabled={applyingTypes}>{applyingTypes ? <LoaderCircle className="spin" size={15}/> : <Check size={15}/>} Create typed copy</button></div>}
-        </>}
-      </div>      <form className="panel semantic-panel" onSubmit={saveCatalog}>
+        <div className="table-header"><div><strong>Logical data types</strong><p className="panel-subtitle">InsightFlow automatically infers how values should be interpreted. These are metadata suggestions; the original PostgreSQL table remains unchanged.</p></div><span>{profile.row_count.toLocaleString()} rows profiled</span></div>
+        <div className="responsive-table"><table><thead><tr><th>COLUMN</th><th>PHYSICAL TYPE</th><th>INFERRED LOGICAL TYPE</th><th>NULLS</th></tr></thead><tbody>{profile.columns.map(column => <tr key={column.database_name}><td>{column.name}</td><td><span className="type-pill">TEXT</span></td><td><span className="type-pill">{column.inferred_type}</span></td><td>{column.null_count.toLocaleString()}</td></tr>)}</tbody></table></div>
+        <div className="hint-banner">No second data table is created. InsightFlow keeps the original values once and will use validated casts in analytical SQL when numeric or date operations are required.</div>
+      </div>
+      <form className="panel semantic-panel" onSubmit={saveCatalog}>
         <div className="table-header"><div><strong>Semantic catalog</strong><p className="panel-subtitle">Describe what this dataset and its columns mean. This context will later guide retrieval and SQL generation.</p></div><span>Business metadata</span></div>
         <div className="semantic-form">
           <div className="form-field"><label>Business name</label><input value={form.business_name} onChange={e => setForm({...form, business_name:e.target.value})} placeholder="e.g. Iris flower measurements"/></div>
