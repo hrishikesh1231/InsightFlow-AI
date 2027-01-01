@@ -231,3 +231,24 @@
 - Improve conservative semantic inference and provenance.
 - Then implement the Metric Catalog using internally generated metadata.
 
+
+
+### 2027-01-01 — Read-only Semantic Catalog viewer
+
+**Goal**
+- Let users inspect the semantic metadata generated automatically during dataset import, while keeping manual editing out of the current workflow.
+
+**Changes made**
+- Added a frontend GET request for `/api/v1/datasets/{dataset_id}/semantic-catalog`.
+- Dataset details now load the data profile and semantic catalog together.
+- Replaced the generic automatic-understanding message with a read-only Semantic Catalog view showing dataset business name/description and each column's business name, description, semantic type, inferred logical type, and synonyms.
+- Added an explicit note that AI-assisted editing is planned but is not available yet.
+- Removed the stale frontend semantic-save method and removed an obsolete `SemanticCatalogRequest` import from the FastAPI entry point.
+
+**Design decision**
+- The catalog is visible for transparency, but this screen cannot mutate metadata. Future AI editing should propose and validate changes before saving them, with provenance/history rather than silently overwriting generated definitions.
+- No dataset rows are duplicated; this view reads the existing semantic metadata and profile APIs.
+
+**Verification status**
+- Source updates are committed to `feature/semantic-catalog`.
+- The assistant has not run the React production build or exercised the API against the user's Neon database. Pull and verify locally before relying on the UI.
