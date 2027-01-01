@@ -6,20 +6,34 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from insightflow_ai.connectors.registry import connector_registry
 from insightflow_ai.database import get_engine
-from insightflow_ai.schemas.datasets import DatasetImportRequest, DatasetImportResponse, DatasetPreviewRequest, DatasetPreviewResponse
+from insightflow_ai.schemas.datasets import (
+    DatasetImportRequest,
+    DatasetImportResponse,
+    DatasetPreviewRequest,
+    DatasetPreviewResponse,
+    DatasetProfileResponse,
+)
 from insightflow_ai.services.dataset_import import import_public_csv, list_imported_datasets
+from insightflow_ai.services.dataset_profiling import profile_dataset
 
-app = FastAPI(title="InsightFlow AI", description="An agentic enterprise intelligence platform.", version="0.1.0")
+app = FastAPI(
+    title="InsightFlow AI",
+    description="An agentic enterprise intelligence platform.",
+    version="0.1.0",
+)
+
 
 @app.get("/", tags=["General"])
 def root() -> dict[str, str]:
     """Return basic service information."""
     return {"name": "InsightFlow AI", "message": "Welcome to InsightFlow AI", "status": "running"}
 
+
 @app.get("/health", tags=["General"])
 def health_check() -> dict[str, str]:
     """Expose a lightweight application health check."""
     return {"status": "healthy"}
+
 
 @app.get("/health/db", tags=["General"])
 def database_health_check() -> dict[str, str]:
@@ -31,12 +45,18 @@ def database_health_check() -> dict[str, str]:
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Database connection is unavailable.") from exc
 
+
 @app.get("/api/v1/connectors", tags=["Datasets"])
 def list_connectors() -> dict[str, list[str]]:
     """List connector types currently implemented by the application."""
     return {"connectors": connector_registry.list_types()}
 
-@app.post("/api/v1/datasets/preview", response_model=DatasetPreviewResponse, tags=["Datasets"])
+
+@app.post(
+    "/api/v1/datasets/preview",
+    response_model=DatasetPreviewResponse,
+    tags=["Datasets"],
+)
 async def preview_public_dataset(request: DatasetPreviewRequest) -> DatasetPreviewResponse:
     """Preview a public CSV without writing it to the database."""
     try:
@@ -45,14 +65,31 @@ async def preview_public_dataset(request: DatasetPreviewRequest) -> DatasetPrevi
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="Could not retrieve or inspect the public dataset.") from exc
-    return DatasetPreviewResponse(name=request.name, connector_type=request.connector_type, columns=preview.columns, sample_rows=preview.sample_rows, row_count_scanned=preview.row_count_scanned, truncated=preview.truncated)
+        raise HTTPException(
+            status_code=502,
+            detail="Could not retrieve or inspect the public dataset.",
+        ) from exc
 
-@app.post("/api/v1/datasets/import", response_model=DatasetImportResponse, tags=["Datasets"])
+    return DatasetPreviewResponse(
+        name=request.name,
+        connector_type=request.connector_type,
+        columns=preview.columns,
+        sample_rows=preview.sample_rows,
+        row_count_scanned=preview.row_count_scanned,
+        truncated=preview.truncated,
+    )
+
+
+@app.post(
+    "/api/v1/datasets/import",
+    response_model=DatasetImportResponse,
+    tags=["Datasets"],
+)
 async def import_dataset(request: DatasetImportRequest) -> DatasetImportResponse:
     """Download a bounded public CSV and persist it as an isolated dataset table."""
     if request.connector_type != "public_csv_url":
         raise HTTPException(status_code=400, detail="Unsupported connector type.")
+
     try:
         connector = connector_registry.get(request.connector_type)
         columns, rows = await connector.load(str(request.source_url))
@@ -61,9 +98,16 @@ async def import_dataset(request: DatasetImportRequest) -> DatasetImportResponse
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except SQLAlchemyError as exc:
-        raise HTTPException(status_code=503, detail="Dataset could not be saved to the database.") from exc
+        raise HTTPException(
+            status_code=503,
+            detail="Dataset could not be saved to the database.",
+        ) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="Could not retrieve or import the public dataset.") from exc
+        raise HTTPException(
+            status_code=502,
+            detail="Could not retrieve or import the public dataset.",
+        ) from exc
+
 
 @app.get("/api/v1/datasets", tags=["Datasets"])
 def get_imported_datasets() -> list[dict]:
@@ -72,3 +116,18 @@ def get_imported_datasets() -> list[dict]:
         return list_imported_datasets()
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Dataset registry is unavailable.") from exc
+
+
+@app.get(
+    "/api/v1/datasets/{dataset_id}/profile",
+    response_model=DatasetProfileResponse,
+    tags=["Datasets"],
+)
+def get_dataset_profile(dataset_id: str) -> DatasetProfileResponse:
+    """Inspect an imported dataset's columns, types, nulls, and cardinality."""
+    try:
+        return DatasetProfileResponse(**profile_dataset(dataset_id))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Dataset profile is unavailable.") from exc
