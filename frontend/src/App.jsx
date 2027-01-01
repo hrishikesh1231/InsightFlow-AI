@@ -158,6 +158,7 @@ function ImportModal({ onClose, onImported }) {
 
 function DatasetDetail({ dataset, onBack, onDeleted }) {
   const [profile, setProfile] = useState(null);
+  const [semanticCatalog, setSemanticCatalog] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
@@ -165,8 +166,13 @@ function DatasetDetail({ dataset, onBack, onDeleted }) {
   useEffect(() => {
     let active = true;
     setLoadingDetail(true);
-    api.profile(dataset.id)
-      .then(profileData => { if (active) setProfile(profileData); })
+    Promise.all([api.profile(dataset.id), api.semanticCatalog(dataset.id)])
+      .then(([profileData, catalogData]) => {
+        if (active) {
+          setProfile(profileData);
+          setSemanticCatalog(catalogData);
+        }
+      })
       .catch(err => { if (active) setError(err.message); })
       .finally(() => { if (active) setLoadingDetail(false); });
     return () => { active = false; };
@@ -197,10 +203,15 @@ function DatasetDetail({ dataset, onBack, onDeleted }) {
         <div className="responsive-table"><table><thead><tr><th>COLUMN</th><th>PHYSICAL TYPE</th><th>INFERRED LOGICAL TYPE</th><th>NULLS</th></tr></thead><tbody>{profile.columns.map(column => <tr key={column.database_name}><td>{column.name}</td><td><span className="type-pill">TEXT</span></td><td><span className="type-pill">{column.inferred_type}</span></td><td>{column.null_count.toLocaleString()}</td></tr>)}</tbody></table></div>
         <div className="hint-banner">No second data table is created. InsightFlow keeps the original values once and will use validated casts in analytical SQL when numeric or date operations are required.</div>
       </div>
-      <div className="panel workspace-panel">
-        <div className="table-header"><div><strong>Automatic data understanding</strong><p className="panel-subtitle">InsightFlow generates and stores semantic metadata automatically during import. No manual configuration is required.</p></div><span className="imported-status"><Check size={13}/> Automated</span></div>
-        <p className="panel-subtitle">Column meanings, logical types and suggested categories are maintained internally for future retrieval and SQL generation.</p>
-      </div>
+      {semanticCatalog && <div className="panel workspace-panel semantic-catalog-panel">
+        <div className="table-header"><div><strong>Semantic Catalog</strong><p className="panel-subtitle">Business context automatically inferred by InsightFlow. This view is read-only for now.</p></div><span className="imported-status"><Check size={13}/> Generated</span></div>
+        <div className="semantic-summary">
+          <div><small>BUSINESS NAME</small><strong>{semanticCatalog.business_name || semanticCatalog.name}</strong></div>
+          <div><small>DATASET DESCRIPTION</small><p>{semanticCatalog.description || "No dataset description available."}</p></div>
+        </div>
+        <div className="responsive-table"><table><thead><tr><th>DATABASE COLUMN</th><th>BUSINESS NAME</th><th>DESCRIPTION</th><th>SEMANTIC TYPE</th><th>LOGICAL TYPE</th><th>SYNONYMS</th></tr></thead><tbody>{semanticCatalog.columns.map(column => <tr key={column.database_name}><td><code>{column.database_name}</code></td><td>{column.business_name || column.name}</td><td className="semantic-description">{column.description || "—"}</td><td><span className="type-pill">{column.semantic_type || "unknown"}</span></td><td>{column.inferred_type}</td><td className="semantic-description">{column.synonyms?.length ? column.synonyms.join(", ") : "—"}</td></tr>)}</tbody></table></div>
+        <div className="semantic-footer"><Sparkles size={14}/><span>AI-assisted editing is planned. No semantic metadata is changed from this screen yet.</span></div>
+      </div>}
       <div className="source-url"><small>ORIGINAL SOURCE</small><p>{dataset.source_url}</p></div>
     </>}
   </>;
