@@ -14,7 +14,6 @@ from insightflow_ai.schemas.datasets import (
     DatasetPreviewRequest,
     DatasetPreviewResponse,
     DatasetProfileResponse,
-    SemanticCatalogRequest,
     SemanticCatalogResponse,
 )
 from insightflow_ai.services.dataset_import import import_public_csv, list_imported_datasets
