@@ -18,7 +18,6 @@ export const api = {
   connectors: () => request("/api/v1/connectors"),
   datasets: () => request("/api/v1/datasets"),
   profile: (id) => request(`/api/v1/datasets/${encodeURIComponent(id)}/profile`),
-  semanticCatalog: (id) => request(`/api/v1/datasets/${encodeURIComponent(id)}/semantic-catalog`),
   saveSemanticCatalog: (id, data) => request(`/api/v1/datasets/${encodeURIComponent(id)}/semantic-catalog`, { method: "POST", body: JSON.stringify(data) }),
   deleteDataset: (id) => request(`/api/v1/datasets/${encodeURIComponent(id)}`, { method: "DELETE" }),
   preview: (data) => request("/api/v1/datasets/preview", { method: "POST", body: JSON.stringify(data) }),
