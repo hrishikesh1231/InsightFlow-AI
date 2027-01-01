@@ -201,3 +201,33 @@
 - Code committed on `feature/semantic-catalog`.
 - Local API, Neon, and frontend build verification remain pending.
 
+### 2027-01-01 — Automatic semantic metadata generation; remove manual configuration
+
+**Goal**
+- Make dataset understanding an internal platform responsibility. Users import data; InsightFlow profiles and generates semantic metadata without requiring users to fill out or save descriptions.
+
+**Changes made**
+- Removed the Semantic Catalog editor and save interaction from the React dataset workspace.
+- Removed the frontend API methods used to read and manually save semantic definitions from the workspace.
+- Removed the POST semantic-catalog API route and its manual-input Pydantic schemas.
+- Added `generate_semantic_catalog(dataset_id)`, which profiles a newly imported dataset, creates conservative deterministic dataset/column descriptions and semantic types, and persists them using the existing semantic metadata tables.
+- Connected automatic semantic generation to the successful CSV import flow. The import endpoint now imports the dataset and then generates/persists its semantic metadata.
+- Kept the GET semantic-catalog endpoint as an internal/read capability for future retrieval and Text-to-SQL components.
+- Existing saved semantic metadata is not automatically overwritten on subsequent reads. The current import path generates metadata for newly imported datasets.
+
+**Behaviour and limitations**
+- No LLM is called; suggestions are deterministic from column names, inferred logical types, distinct counts and bounded profile samples. This avoids sending raw data to an external model and avoids API costs.
+- Inferred meanings are not guaranteed business facts. The generated dataset description explicitly communicates that business meaning may be incomplete.
+- If semantic generation fails after the physical dataset import succeeds, the current implementation may return an import error while the dataset itself has already been registered. A future reliability improvement should make this stage retryable and expose ingestion/metadata-generation status rather than implying the entire import rolled back.
+- Existing datasets imported before this change are not backfilled automatically; they need a one-time backfill operation or re-import. Do not re-import duplicates without deleting the old test dataset first.
+
+**Verification status**
+- Changes committed on `feature/semantic-catalog`.
+- Not yet verified with a local backend run, Neon database, or frontend production build.
+- Verify a fresh Iris import creates semantic rows automatically and that the dataset workspace no longer displays a semantic editor or save button.
+
+**Next steps**
+- Add retryable/backfill support for existing datasets and robust import status handling.
+- Improve conservative semantic inference and provenance.
+- Then implement the Metric Catalog using internally generated metadata.
+
