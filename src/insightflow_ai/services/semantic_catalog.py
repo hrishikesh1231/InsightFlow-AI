@@ -106,6 +106,36 @@ def save_semantic_catalog(dataset_id: str, payload: dict) -> dict:
     return get_semantic_catalog(dataset_id)
 
 
+def _suggest_column_semantics(column: dict) -> dict:
+    """Generate conservative, deterministic suggestions from profile metadata."""
+    original = column["name"]
+    words = original.replace("_", " ").replace("-", " ").strip()
+    inferred = column["inferred_type"]
+    distinct = column["distinct_count"]
+    if inferred in {"integer", "decimal"}:
+        semantic_type = "measure"
+        description = f"Numeric measure inferred from the values in {original}."
+    elif inferred in {"date", "timestamp"}:
+        semantic_type = "timestamp"
+        description = f"Date/time field inferred from the values in {original}."
+    elif inferred == "boolean":
+        semantic_type = "attribute"
+        description = f"Boolean attribute inferred from the values in {original}."
+    elif inferred == "text" and distinct <= 50:
+        semantic_type = "category"
+        description = f"Categorical field with {distinct} distinct values."
+    else:
+        semantic_type = "attribute"
+        description = f"Text or categorical attribute represented by {original}."
+    return {
+        "business_name": words.title() if words else original,
+        "description": description,
+        "semantic_type": semantic_type,
+        "synonyms": [],
+        "suggestion_source": "deterministic_profile",
+    }
+
+
 def get_semantic_catalog(dataset_id: str) -> dict:
     """Return business definitions alongside the profiled physical columns."""
     engine = get_engine()
@@ -133,18 +163,25 @@ def get_semantic_catalog(dataset_id: str) -> dict:
     columns = []
     for column in profile["columns"]:
         semantic = semantic_by_column.get(column["database_name"])
+        suggestions = _suggest_column_semantics(column)
         columns.append({
             **column,
-            "business_name": semantic["business_name"] if semantic else None,
-            "description": semantic["description"] if semantic else None,
-            "semantic_type": semantic["semantic_type"] if semantic else "unknown",
-            "synonyms": semantic["synonyms"] if semantic else [],
+            "business_name": semantic["business_name"] if semantic else suggestions["business_name"],
+            "description": semantic["description"] if semantic else suggestions["description"],
+            "semantic_type": semantic["semantic_type"] if semantic else suggestions["semantic_type"],
+            "synonyms": semantic["synonyms"] if semantic else suggestions["synonyms"],
+            "suggestion_source": "user_defined" if semantic else suggestions["suggestion_source"],
         })
 
+    suggested_dataset_description = (
+        f"Imported dataset '{dataset['name']}' containing {profile['row_count']} rows "
+        f"and {len(profile['columns'])} columns. Column meanings are automatically suggested "
+        "from column names and profiling results and may need business confirmation."
+    )
     return {
         "dataset_id": dataset_id,
         "name": dataset["name"],
-        "business_name": semantic_dataset["business_name"] if semantic_dataset else None,
-        "description": semantic_dataset["description"] if semantic_dataset else None,
+        "business_name": semantic_dataset["business_name"] if semantic_dataset else dataset["name"],
+        "description": semantic_dataset["description"] if semantic_dataset else suggested_dataset_description,
         "columns": columns,
     }
