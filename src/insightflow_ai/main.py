@@ -1,5 +1,7 @@
 """FastAPI application entry point for InsightFlow AI."""
 
+import logging
+
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -19,6 +21,8 @@ from insightflow_ai.services.dataset_import import import_public_csv, list_impor
 from insightflow_ai.services.dataset_management import delete_dataset
 from insightflow_ai.services.dataset_profiling import profile_dataset
 from insightflow_ai.services.semantic_catalog import get_semantic_catalog, save_semantic_catalog
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="InsightFlow AI",
@@ -132,7 +136,8 @@ def remove_dataset(dataset_id: str) -> dict:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except SQLAlchemyError as exc:
-        raise HTTPException(status_code=503, detail="Dataset could not be deleted.") from exc
+        logger.exception("Failed to delete dataset_id=%s", dataset_id)
+        raise HTTPException(status_code=503, detail="Dataset could not be deleted. Check the backend terminal logs for the database error.") from exc
 
 
 @app.get(
