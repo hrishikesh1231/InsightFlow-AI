@@ -112,3 +112,38 @@
 
 **Next step**
 - Verify deletion against a disposable imported test dataset first. Keep the Iris dataset until the endpoint has been verified successfully.
+
+
+### 2027-01-01 — Type validation preview and typed analytics copy
+
+**Goal**
+- Make imported CSV data usable for SQL aggregations without destructively changing the original text-based import.
+
+**Changes made**
+- Added `services/dataset_types.py`.
+- Added a type-conversion preview that scans every imported row and reports the proposed logical type, valid non-empty values, invalid non-empty values, and empty values for each column.
+- Added conversion support for integer, decimal, boolean (true/false/yes/no), date, timestamp, text, and unknown values.
+- Added an apply operation that creates a separate `typed_dataset_...` PostgreSQL table with typed columns and copies the rows into it.
+- Invalid or empty values become SQL NULL in the typed copy; the original imported text table is preserved unchanged.
+- Added `dataset_type_registry` metadata to record the typed table name, column types, and row count.
+- Added GET preview and POST apply endpoints under `/api/v1/datasets/{dataset_id}/type-conversion`.
+- Added frontend data-type validation table and a confirmation step before creating the typed copy. The UI warns that invalid non-empty values become NULL in the typed copy.
+- Updated dataset deletion to remove the typed copy and its registry record as well as the raw table and semantic metadata.
+
+**Design decisions**
+- Keep raw imported data immutable. Type conversion creates a separate analytics-ready copy so the user can always recover the original source values.
+- Preview scans the complete imported dataset rather than relying on the profiler's bounded sample.
+- The initial implementation supports the current CSV size limit (up to 20,000 rows); it loads rows into application memory and is not yet designed for large-scale warehouse ingestion.
+- The type registry is currently created through SQLAlchemy metadata at runtime. A future schema-hardening task should move this and the semantic registry tables into Alembic migrations.
+- The typed copy is not yet consumed by Text-to-SQL; a later query-planning layer must resolve the typed table from the type registry.
+
+**Verification status**
+- Backend service, API routes, frontend controls, deletion cleanup, and this log entry are committed on `feature/semantic-catalog`.
+- The assistant has not run a local Python test suite, frontend production build, or live Neon conversion. Treat this as implemented source code awaiting local verification.
+- Do not apply conversion to important datasets until the preview and apply flow has been tested against a disposable dataset and the resulting PostgreSQL column types and values have been inspected.
+
+**Next steps**
+- Pull the branch and verify the Iris preview shows four decimal columns and one text column (assuming the imported Iris headers and values match the standard dataset).
+- Create the typed copy only after reviewing the invalid-value counts.
+- Verify the typed table in Neon and test numeric aggregation against it.
+- Add automated tests for malformed numeric values, blanks, booleans, dates, timestamps, empty columns, repeat conversion, and deletion after conversion.
