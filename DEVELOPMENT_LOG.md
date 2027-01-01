@@ -88,3 +88,27 @@
 **Verification status**
 - Source changes are committed on `feature/semantic-catalog`.
 - The assistant has not run the application against the user's Neon database, run frontend build checks, or executed automated tests. The user must pull the branch and verify locally before relying on deletion in a real workspace.
+
+
+### 2027-01-01 — Fix duplicate SQLAlchemy registry table definition
+
+**Problem observed**
+- The dataset DELETE endpoint returned HTTP 503.
+- The backend traceback showed `sqlalchemy.exc.InvalidRequestError: Table 'public_dataset_registry' is already defined for this MetaData instance.`
+
+**Root cause**
+- `delete_dataset()` created a registry Table using `_registry(metadata)`.
+- It then called `_semantic_tables(metadata)`, which also called `_registry(metadata)` with the same `MetaData` object.
+- The `_registry()` helper always constructed a new Table instead of reusing the table already registered on that metadata object.
+
+**Fix**
+- Updated `services/dataset_import.py::_registry()` to return the existing registry Table from `metadata.tables` when it has already been defined.
+- This makes table registration idempotent within a shared SQLAlchemy `MetaData` instance and fixes the duplicate-definition path used by dataset deletion.
+
+**Verification status**
+- Fix committed on `feature/semantic-catalog`.
+- The assistant has not run the deletion endpoint against the user's Neon database or executed automated tests.
+- User must pull the latest branch and retry deletion; if another error occurs, capture the backend traceback before making further changes.
+
+**Next step**
+- Verify deletion against a disposable imported test dataset first. Keep the Iris dataset until the endpoint has been verified successfully.
