@@ -83,3 +83,30 @@ class SemanticCatalogResponse(BaseModel):
     business_name: str | None = None
     description: str | None = None
     columns: list[SemanticColumnResponse]
+
+
+
+class ColumnTypeConversionPreview(BaseModel):
+    name: str
+    database_name: str
+    inferred_type: str
+    valid_count: int
+    invalid_count: int
+    null_count: int
+
+
+class TypeConversionPreviewResponse(BaseModel):
+    dataset_id: str
+    name: str
+    row_count: int
+    columns: list[ColumnTypeConversionPreview]
+    safe_to_apply: bool
+
+
+class TypeConversionApplyResponse(BaseModel):
+    dataset_id: str
+    raw_table_name: str
+    typed_table_name: str
+    row_count: int
+    column_types: dict[str, str]
+    raw_data_preserved: bool
