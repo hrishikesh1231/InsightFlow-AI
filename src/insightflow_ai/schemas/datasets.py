@@ -1,6 +1,6 @@
 """Pydantic request and response schemas for dataset connections."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, HttpUrl
 
@@ -52,9 +52,6 @@ class DatasetProfileResponse(BaseModel):
     table_name: str
     row_count: int
     columns: list[ColumnProfile]
-
-
-from typing import Literal
 
 
 class ColumnSemanticInput(BaseModel):
