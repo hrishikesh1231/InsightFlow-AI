@@ -147,3 +147,34 @@
 - Create the typed copy only after reviewing the invalid-value counts.
 - Verify the typed table in Neon and test numeric aggregation against it.
 - Add automated tests for malformed numeric values, blanks, booleans, dates, timestamps, empty columns, repeat conversion, and deletion after conversion.
+
+### 2027-01-01 — Storage-efficient logical type workflow
+
+**Goal**
+- Avoid creating a second physical copy of imported datasets merely to make inferred types available to future analytics.
+- Keep the original imported data as the single source of truth and expose inferred types as metadata.
+
+**Changes made**
+- Removed the type-conversion preview/apply routes from the public FastAPI API.
+- Removed typed-copy request/response schemas and frontend API calls.
+- Removed the React action and workflow that created `typed_dataset_...` tables.
+- Replaced the typed-copy panel with a logical type view showing the physical storage type (currently TEXT for CSV imports), inferred logical type, and null count.
+- The dataset detail view now loads profiling and semantic catalog data without requesting a type-conversion preview.
+- Kept the historical type-conversion service code and deletion cleanup for compatibility with any typed tables that may already exist. No new typed tables are created through the UI/API.
+
+**Design decision**
+- Imported CSV values remain stored once in their original table.
+- Inferred logical types are descriptive metadata; they do not change PostgreSQL physical column types.
+- Future analytical SQL must use validated, safe casts or expressions when a logical numeric/date operation is required. Never assume that a TEXT column can be aggregated as a native numeric column.
+- Physical materialisation may be reconsidered later as an explicit performance optimisation for large/repeated workloads, not as the default ingestion workflow.
+
+**Verification status**
+- Source changes committed on `feature/semantic-catalog`.
+- Not yet run locally against the user's Neon database or through a frontend production build. User must pull and verify the updated workspace.
+- Existing typed tables, if any were created before this change, are not automatically removed by this update. The existing dataset deletion service still knows how to clean them up.
+
+**Next steps**
+- Verify the dataset workspace displays logical types and no longer offers typed-copy creation.
+- Implement deterministic semantic suggestions during dataset profiling/import, with user edits remaining optional.
+- Then build the Metric Catalog using verified logical types and semantic metadata.
+
