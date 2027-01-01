@@ -178,3 +178,26 @@
 - Implement deterministic semantic suggestions during dataset profiling/import, with user edits remaining optional.
 - Then build the Metric Catalog using verified logical types and semantic metadata.
 
+### 2027-01-01 — Deterministic semantic suggestions
+
+**Goal**
+- Reduce manual semantic-catalog entry while avoiding unnecessary LLM calls and sending raw dataset contents to an external model.
+
+**Changes made**
+- Added deterministic semantic suggestions in `services/semantic_catalog.py` using the existing profile output.
+- Dataset business name defaults to the imported dataset name.
+- Dataset description is automatically generated from the dataset name, row count, and column count.
+- Column business names are suggested from normalized column names.
+- Column semantic types and descriptions are conservatively suggested from inferred logical type and distinct-value count.
+- Existing user-defined semantic catalog entries always take precedence over generated suggestions.
+- Suggestions are returned by the existing semantic catalog GET endpoint and prefill the existing React editor, so users only need to correct inaccurate suggestions.
+
+**Limitations**
+- These are rule-based suggestions, not AI-generated business definitions. Column names and statistical profiles cannot reliably reveal domain-specific meaning on their own.
+- Suggestions intentionally use cautious wording and do not invent domain synonyms.
+- The response marks whether a definition came from deterministic profiling or user input at service level; the current response schema may omit this provenance field until the UI needs to display it.
+
+**Verification status**
+- Code committed on `feature/semantic-catalog`.
+- Local API, Neon, and frontend build verification remain pending.
+
