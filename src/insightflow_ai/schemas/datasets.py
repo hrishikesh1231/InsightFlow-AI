@@ -52,3 +52,37 @@ class DatasetProfileResponse(BaseModel):
     table_name: str
     row_count: int
     columns: list[ColumnProfile]
+
+
+from typing import Literal
+
+
+class ColumnSemanticInput(BaseModel):
+    original_name: str = Field(min_length=1, max_length=255)
+    business_name: str | None = Field(default=None, max_length=120)
+    description: str | None = Field(default=None, max_length=2000)
+    semantic_type: Literal[
+        "dimension", "measure", "identifier", "timestamp", "category", "attribute", "unknown"
+    ] = "unknown"
+    synonyms: list[str] = Field(default_factory=list, max_length=20)
+
+
+class SemanticCatalogRequest(BaseModel):
+    business_name: str | None = Field(default=None, max_length=120)
+    description: str = Field(min_length=1, max_length=4000)
+    columns: list[ColumnSemanticInput] = Field(default_factory=list, max_length=100)
+
+
+class SemanticColumnResponse(ColumnProfile):
+    business_name: str | None = None
+    description: str | None = None
+    semantic_type: str = "unknown"
+    synonyms: list[str] = Field(default_factory=list)
+
+
+class SemanticCatalogResponse(BaseModel):
+    dataset_id: str
+    name: str
+    business_name: str | None = None
+    description: str | None = None
+    columns: list[SemanticColumnResponse]
