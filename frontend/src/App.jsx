@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowDownToLine, ArrowRight, BarChart3, Check, ChevronDown, CircleHelp, Clock3, Database, FileSpreadsheet, Globe2, Layers3, LayoutDashboard, LoaderCircle, Plus, RefreshCw, Search, Send, Settings2, ShieldCheck, Sparkles, Table2, UploadCloud, X } from "lucide-react";
+import { Activity, ArrowRight, ArrowLeft, BarChart3, Check, ChevronDown, CircleHelp, Clock3, Database, FileSpreadsheet, Globe2, Layers3, LayoutDashboard, LoaderCircle, Plus, RefreshCw, Search, Send, Settings2, ShieldCheck, Sparkles, Table2, Trash2, Save, UploadCloud, X } from "lucide-react";
 import { api } from "./api";
 
 const navItems = [
@@ -60,15 +60,16 @@ function App() {
       <main className="main-area">
         <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{navItems.find(n => n.id === page)?.label}</strong></div><div className="top-actions"><div className={`connection ${dbStatus}`}><span className="status-dot"/>{dbStatus === "connected" ? "Neon connected" : dbStatus === "checking" ? "Checking database" : "Database unavailable"}</div><button className="icon-button" title="Refresh data" onClick={refresh}><RefreshCw size={17}/></button><div className="avatar small">H</div></div></header>
         <div className="content">
-          {page === "overview" && <Overview datasets={datasets} loading={loading} error={error} dbStatus={dbStatus} connectors={connectors} onAdd={() => setShowImport(true)} onNavigate={setPage} onRefresh={refresh} />}
-          {page === "datasets" && <Datasets datasets={filtered} loading={loading} error={error} search={search} setSearch={setSearch} onAdd={() => setShowImport(true)} onSelect={setSelectedDataset} onRefresh={refresh} />}
-          {page === "ask" && <AskPage datasets={datasets} onNavigate={setPage} />}
+          {selectedDataset ? <DatasetDetail dataset={selectedDataset} onBack={() => setSelectedDataset(null)} onDeleted={() => { setSelectedDataset(null); refresh(); }} /> : <>
+            {page === "overview" && <Overview datasets={datasets} loading={loading} error={error} dbStatus={dbStatus} connectors={connectors} onAdd={() => setShowImport(true)} onNavigate={setPage} onRefresh={refresh} />}
+            {page === "datasets" && <Datasets datasets={filtered} loading={loading} error={error} search={search} setSearch={setSearch} onAdd={() => setShowImport(true)} onSelect={setSelectedDataset} onRefresh={refresh} />}
+            {page === "ask" && <AskPage datasets={datasets} onNavigate={setPage} />}
+          </>}
         </div>
         <footer><span>InsightFlow AI <span className="footer-dot">·</span> Early development build</span><span><ShieldCheck size={13}/> Your data stays in your database</span></footer>
       </main>
 
       {showImport && <ImportModal onClose={() => setShowImport(false)} onImported={() => { setShowImport(false); setPage("datasets"); refresh(); }} />}
-      {selectedDataset && <DatasetModal dataset={selectedDataset} onClose={() => setSelectedDataset(null)} />}
     </div>
   );
 }
@@ -155,8 +156,108 @@ function ImportModal({ onClose, onImported }) {
   </div></div>;
 }
 
-function DatasetModal({ dataset, onClose }) {
-  return <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}><div className="modal detail-modal"><div className="modal-head"><div><div className="eyebrow">DATASET DETAILS</div><h2>{dataset.name}</h2><p>{dataset.table_name}</p></div><button className="icon-button" onClick={onClose}><X size={18}/></button></div><div className="detail-grid"><div><small>ROWS IMPORTED</small><strong>{(dataset.row_count || 0).toLocaleString()}</strong></div><div><small>CONNECTOR</small><strong>{dataset.connector_type}</strong></div><div><small>TABLE</small><strong>{dataset.table_name}</strong></div></div><div className="source-url"><small>ORIGINAL SOURCE</small><p>{dataset.source_url}</p></div><div className="modal-actions"><button className="secondary-button" onClick={onClose}>Close</button></div></div></div>;
+function DatasetDetail({ dataset, onBack, onDeleted }) {
+  const [profile, setProfile] = useState(null);
+  const [form, setForm] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setLoadingDetail(true);
+    Promise.all([api.profile(dataset.id), api.semanticCatalog(dataset.id)])
+      .then(([profileData, semanticData]) => {
+        if (!active) return;
+        setProfile(profileData);
+        setForm({
+          business_name: semanticData.business_name || "",
+          description: semanticData.description || `Imported dataset: ${dataset.name}`,
+          columns: semanticData.columns.map(column => ({
+            original_name: column.name,
+            business_name: column.business_name || "",
+            description: column.description || "",
+            semantic_type: column.semantic_type || "unknown",
+            synonyms: (column.synonyms || []).join(", ")
+          }))
+        });
+      })
+      .catch(err => { if (active) setError(err.message); })
+      .finally(() => { if (active) setLoadingDetail(false); });
+    return () => { active = false; };
+  }, [dataset.id, dataset.name]);
+
+  function updateColumn(index, key, value) {
+    setForm(current => ({
+      ...current,
+      columns: current.columns.map((column, i) => i === index ? { ...column, [key]: value } : column)
+    }));
+  }
+
+  async function saveCatalog(event) {
+    event.preventDefault();
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const saved = await api.saveSemanticCatalog(dataset.id, {
+        business_name: form.business_name.trim() || null,
+        description: form.description.trim(),
+        columns: form.columns.map(column => ({
+          original_name: column.original_name,
+          business_name: column.business_name.trim() || null,
+          description: column.description.trim() || null,
+          semantic_type: column.semantic_type,
+          synonyms: column.synonyms.split(",").map(value => value.trim()).filter(Boolean).slice(0, 20)
+        }))
+      });
+      setNotice("Semantic definitions saved successfully.");
+      setForm(current => ({ ...current, business_name: saved.business_name || "", description: saved.description || current.description }));
+    } catch (err) { setError(err.message); }
+    finally { setSaving(false); }
+  }
+
+  async function removeDataset() {
+    const confirmed = window.confirm(`Permanently delete "${dataset.name}" and its imported table? This cannot be undone.`);
+    if (!confirmed) return;
+    setDeleting(true); setError("");
+    try {
+      await api.deleteDataset(dataset.id);
+      onDeleted();
+    } catch (err) { setError(err.message); setDeleting(false); }
+  }
+
+  return <>
+    <div className="page-heading"><div><button className="text-button back-button" onClick={onBack}><ArrowLeft size={15}/> Back to datasets</button><div className="eyebrow">DATASET WORKSPACE</div><h1>{dataset.name}</h1><p>{dataset.table_name} · {(dataset.row_count || 0).toLocaleString()} imported rows</p></div><button className="danger-button" onClick={removeDataset} disabled={deleting}>{deleting ? <LoaderCircle className="spin" size={15}/> : <Trash2 size={15}/>} Delete dataset</button></div>
+    {error && <div className="alert">{error}</div>}
+    {notice && <div className="success-message"><Check size={15}/>{notice}</div>}
+    <div className="detail-grid workspace-stats"><div><small>ROWS IMPORTED</small><strong>{(dataset.row_count || 0).toLocaleString()}</strong></div><div><small>CONNECTOR</small><strong>{dataset.connector_type}</strong></div><div><small>DATABASE TABLE</small><strong>{dataset.table_name}</strong></div></div>
+    {loadingDetail ? <div className="panel empty-state"><LoaderCircle className="spin" size={22}/>Loading dataset profile…</div> : profile && form && <>
+      <div className="panel workspace-panel">
+        <div className="table-header"><div><strong>Data profile</strong><p className="panel-subtitle">What InsightFlow detected from the imported values.</p></div><span>{profile.columns.length} columns</span></div>
+        <div className="responsive-table"><table><thead><tr><th>ORIGINAL COLUMN</th><th>DATABASE COLUMN</th><th>INFERRED TYPE</th><th>NULLS</th><th>DISTINCT</th><th>SAMPLE VALUES</th></tr></thead><tbody>{profile.columns.map(column => <tr key={column.database_name}><td>{column.name}</td><td><code>{column.database_name}</code></td><td><span className="type-pill">{column.inferred_type}</span></td><td>{column.null_count}</td><td>{column.distinct_count}</td><td className="sample-values">{column.sample_values.join(", ") || "—"}</td></tr>)}</tbody></table></div>
+        <div className="hint-banner">Type inference describes the values; it does not change PostgreSQL column types. Imported CSV values are still stored as text.</div>
+      </div>
+      <form className="panel semantic-panel" onSubmit={saveCatalog}>
+        <div className="table-header"><div><strong>Semantic catalog</strong><p className="panel-subtitle">Describe what this dataset and its columns mean. This context will later guide retrieval and SQL generation.</p></div><span>Business metadata</span></div>
+        <div className="semantic-form">
+          <div className="form-field"><label>Business name</label><input value={form.business_name} onChange={e => setForm({...form, business_name:e.target.value})} placeholder="e.g. Iris flower measurements"/></div>
+          <div className="form-field"><label>Dataset description *</label><textarea required rows="2" value={form.description} onChange={e => setForm({...form, description:e.target.value})} placeholder="Explain what this dataset contains and how it should be interpreted."/></div>
+          <div className="semantic-columns">{form.columns.map((column,index) => <div className="semantic-column" key={column.original_name}>
+            <div className="semantic-column-heading"><strong>{column.original_name}</strong><span className="type-pill">{profile.columns[index]?.inferred_type || "unknown"}</span></div>
+            <div className="semantic-fields">
+              <div className="form-field"><label>Business name</label><input value={column.business_name} onChange={e => updateColumn(index,"business_name",e.target.value)} placeholder="Human-readable name"/></div>
+              <div className="form-field"><label>Semantic type</label><select value={column.semantic_type} onChange={e => updateColumn(index,"semantic_type",e.target.value)}>{["unknown","dimension","measure","identifier","timestamp","category","attribute"].map(type => <option key={type} value={type}>{type}</option>)}</select></div>
+              <div className="form-field"><label>Description</label><input value={column.description} onChange={e => updateColumn(index,"description",e.target.value)} placeholder="What does this column represent?"/></div>
+              <div className="form-field"><label>Synonyms (comma separated)</label><input value={column.synonyms} onChange={e => updateColumn(index,"synonyms",e.target.value)} placeholder="e.g. flower type, class"/></div>
+            </div>
+          </div>)}</div>
+          <div className="modal-actions"><button className="primary-button" type="submit" disabled={saving || !form.description.trim()}>{saving ? <LoaderCircle className="spin" size={15}/> : <Save size={15}/>} Save semantic catalog</button></div>
+        </div>
+      </form>
+      <div className="source-url"><small>ORIGINAL SOURCE</small><p>{dataset.source_url}</p></div>
+    </>}
+  </>;
 }
 
 function AskPage({ datasets, onNavigate }) {
