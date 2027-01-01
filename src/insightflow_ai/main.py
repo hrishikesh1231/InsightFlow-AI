@@ -12,9 +12,12 @@ from insightflow_ai.schemas.datasets import (
     DatasetPreviewRequest,
     DatasetPreviewResponse,
     DatasetProfileResponse,
+    SemanticCatalogRequest,
+    SemanticCatalogResponse,
 )
 from insightflow_ai.services.dataset_import import import_public_csv, list_imported_datasets
 from insightflow_ai.services.dataset_profiling import profile_dataset
+from insightflow_ai.services.semantic_catalog import get_semantic_catalog, save_semantic_catalog
 
 app = FastAPI(
     title="InsightFlow AI",
@@ -131,3 +134,40 @@ def get_dataset_profile(dataset_id: str) -> DatasetProfileResponse:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Dataset profile is unavailable.") from exc
+
+
+
+@app.get(
+    "/api/v1/datasets/{dataset_id}/semantic-catalog",
+    response_model=SemanticCatalogResponse,
+    tags=["Semantic Catalog"],
+)
+def read_semantic_catalog(dataset_id: str) -> SemanticCatalogResponse:
+    """Read physical profiling data enriched with business definitions."""
+    try:
+        return SemanticCatalogResponse(**get_semantic_catalog(dataset_id))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Semantic catalog is unavailable.") from exc
+
+
+@app.post(
+    "/api/v1/datasets/{dataset_id}/semantic-catalog",
+    response_model=SemanticCatalogResponse,
+    tags=["Semantic Catalog"],
+)
+def write_semantic_catalog(
+    dataset_id: str, request: SemanticCatalogRequest
+) -> SemanticCatalogResponse:
+    """Save user-provided business meaning for a dataset and its columns."""
+    try:
+        return SemanticCatalogResponse(
+            **save_semantic_catalog(dataset_id, request.model_dump())
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Semantic catalog could not be saved.") from exc
