@@ -63,3 +63,28 @@
 - Test creating and retrieving a semantic catalog for an imported dataset.
 - Add tests for unknown columns, duplicate column definitions, and repeated updates.
 - Then add relationship and metric definitions before implementing retrieval-augmented Text-to-SQL.
+
+### 2027-01-01 — Dataset workspace and deletion workflow added
+
+**Goal**
+- Make dataset inspection and semantic metadata management available in the React application, and provide a safe way to permanently remove an imported dataset.
+
+**Changes made**
+- Added `DELETE /api/v1/datasets/{dataset_id}`.
+- Added a dataset lifecycle service that verifies the dataset registry entry, restricts deletion to generated `dataset_*` tables, drops the physical table, removes semantic catalog rows when those tables exist, and removes the registry entry in one database transaction.
+- Added frontend API methods for profile retrieval, semantic catalog retrieval/saving, and dataset deletion.
+- Replaced the small dataset details modal with a dataset workspace page.
+- The workspace displays profiling results, including inferred type, null count, distinct count and sample values.
+- Added editable dataset and column business descriptions, business names, semantic types and synonyms.
+- Added a permanent-delete action with a browser confirmation prompt and list refresh after success.
+- Added a clear UI note that inferred types do not alter the current text storage type.
+
+**Safety and limitations**
+- Deletion is permanent. The confirmation prompt warns the user before the request is sent.
+- Deletion uses the table name from the trusted registry, validates the generated table-name prefix, and performs the physical and metadata cleanup transactionally.
+- Type inference is still descriptive only. Automatic type conversion has not been implemented; raw CSV columns remain text in PostgreSQL.
+- Metric definitions, relationship definitions, RAG, Text-to-SQL, and automatic type conversion remain future work.
+
+**Verification status**
+- Source changes are committed on `feature/semantic-catalog`.
+- The assistant has not run the application against the user's Neon database, run frontend build checks, or executed automated tests. The user must pull the branch and verify locally before relying on deletion in a real workspace.
