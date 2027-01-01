@@ -16,14 +16,11 @@ from insightflow_ai.schemas.datasets import (
     DatasetProfileResponse,
     SemanticCatalogRequest,
     SemanticCatalogResponse,
-    TypeConversionPreviewResponse,
-    TypeConversionApplyResponse,
 )
 from insightflow_ai.services.dataset_import import import_public_csv, list_imported_datasets
 from insightflow_ai.services.dataset_management import delete_dataset
 from insightflow_ai.services.dataset_profiling import profile_dataset
 from insightflow_ai.services.semantic_catalog import get_semantic_catalog, save_semantic_catalog
-from insightflow_ai.services.dataset_types import preview_type_conversion, apply_type_conversion
 
 logger = logging.getLogger(__name__)
 
@@ -157,37 +154,6 @@ def get_dataset_profile(dataset_id: str) -> DatasetProfileResponse:
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Dataset profile is unavailable.") from exc
 
-
-
-@app.get(
-    "/api/v1/datasets/{dataset_id}/type-conversion/preview",
-    response_model=TypeConversionPreviewResponse,
-    tags=["Data Types"],
-)
-def get_type_conversion_preview(dataset_id: str) -> TypeConversionPreviewResponse:
-    """Preview inferred types and count values that cannot be converted."""
-    try:
-        return TypeConversionPreviewResponse(**preview_type_conversion(dataset_id))
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except SQLAlchemyError as exc:
-        raise HTTPException(status_code=503, detail="Type conversion preview is unavailable.") from exc
-
-
-@app.post(
-    "/api/v1/datasets/{dataset_id}/type-conversion/apply",
-    response_model=TypeConversionApplyResponse,
-    tags=["Data Types"],
-)
-def convert_dataset_types(dataset_id: str) -> TypeConversionApplyResponse:
-    """Create a typed analytics copy while preserving the raw imported table."""
-    try:
-        return TypeConversionApplyResponse(**apply_type_conversion(dataset_id))
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except SQLAlchemyError as exc:
-        logger.exception("Failed to create typed copy for dataset_id=%s", dataset_id)
-        raise HTTPException(status_code=503, detail="Typed dataset could not be created. Check backend logs.") from exc
 
 
 @app.get(
