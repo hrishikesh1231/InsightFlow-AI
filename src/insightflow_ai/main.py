@@ -16,6 +16,7 @@ from insightflow_ai.schemas.datasets import (
     SemanticCatalogResponse,
 )
 from insightflow_ai.services.dataset_import import import_public_csv, list_imported_datasets
+from insightflow_ai.services.dataset_management import delete_dataset
 from insightflow_ai.services.dataset_profiling import profile_dataset
 from insightflow_ai.services.semantic_catalog import get_semantic_catalog, save_semantic_catalog
 
@@ -119,6 +120,19 @@ def get_imported_datasets() -> list[dict]:
         return list_imported_datasets()
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Dataset registry is unavailable.") from exc
+
+
+@app.delete("/api/v1/datasets/{dataset_id}", tags=["Datasets"])
+def remove_dataset(dataset_id: str) -> dict:
+    """Permanently delete an imported dataset and its associated metadata."""
+    try:
+        return delete_dataset(dataset_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Dataset could not be deleted.") from exc
 
 
 @app.get(
