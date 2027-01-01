@@ -1,0 +1,150 @@
+"""Store and retrieve business meaning for imported datasets and columns."""
+
+from sqlalchemy import (
+    Column, DateTime, ForeignKey, JSON, MetaData, String, Table, Text,
+    and_, func, insert, select, update,
+)
+
+from insightflow_ai.database import get_engine
+from insightflow_ai.services.dataset_import import _registry
+from insightflow_ai.services.dataset_profiling import profile_dataset
+
+
+def _semantic_tables(metadata: MetaData) -> tuple[Table, Table]:
+    """Define semantic catalog tables alongside the existing dataset registry."""
+    registry = _registry(metadata)
+    dataset_catalog = Table(
+        "dataset_semantic_catalog",
+        metadata,
+        Column("dataset_id", String(32), ForeignKey(f"{registry.name}.id", ondelete="CASCADE"), primary_key=True),
+        Column("business_name", String(120), nullable=True),
+        Column("description", Text, nullable=False),
+        Column("updated_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    )
+    column_catalog = Table(
+        "column_semantic_catalog",
+        metadata,
+        Column("dataset_id", String(32), ForeignKey(f"{registry.name}.id", ondelete="CASCADE"), primary_key=True),
+        Column("database_column", String(63), primary_key=True),
+        Column("original_name", String(255), nullable=False),
+        Column("business_name", String(120), nullable=True),
+        Column("description", Text, nullable=True),
+        Column("semantic_type", String(30), nullable=False, default="unknown"),
+        Column("synonyms", JSON, nullable=False, default=list),
+        Column("updated_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    )
+    return dataset_catalog, column_catalog
+
+
+def save_semantic_catalog(dataset_id: str, payload: dict) -> dict:
+    """Save dataset meaning and upsert semantic definitions for supplied columns."""
+    engine = get_engine()
+    metadata = MetaData()
+    registry = _registry(metadata)
+    dataset_catalog, column_catalog = _semantic_tables(metadata)
+    metadata.create_all(engine)
+
+    with engine.begin() as connection:
+        dataset = connection.execute(
+            select(registry).where(registry.c.id == dataset_id)
+        ).mappings().one_or_none()
+        if dataset is None:
+            raise LookupError("Dataset was not found.")
+
+        allowed_columns = {item["original"]: item["database"] for item in dataset["columns"]}
+        supplied = payload.get("columns", [])
+        seen: set[str] = set()
+        for item in supplied:
+            original_name = item["original_name"]
+            if original_name in seen:
+                raise ValueError(f"Column '{original_name}' was supplied more than once.")
+            seen.add(original_name)
+            if original_name not in allowed_columns:
+                raise ValueError(f"Column '{original_name}' does not exist in this dataset.")
+
+        existing_dataset = connection.execute(
+            select(dataset_catalog.c.dataset_id).where(dataset_catalog.c.dataset_id == dataset_id)
+        ).first()
+        dataset_values = {
+            "business_name": payload.get("business_name"),
+            "description": payload["description"],
+            "updated_at": func.now(),
+        }
+        if existing_dataset:
+            connection.execute(
+                update(dataset_catalog).where(dataset_catalog.c.dataset_id == dataset_id).values(**dataset_values)
+            )
+        else:
+            connection.execute(insert(dataset_catalog).values(dataset_id=dataset_id, **dataset_values))
+
+        for item in supplied:
+            database_column = allowed_columns[item["original_name"]]
+            values = {
+                "original_name": item["original_name"],
+                "business_name": item.get("business_name"),
+                "description": item.get("description"),
+                "semantic_type": item.get("semantic_type", "unknown"),
+                "synonyms": item.get("synonyms", []),
+                "updated_at": func.now(),
+            }
+            condition = and_(
+                column_catalog.c.dataset_id == dataset_id,
+                column_catalog.c.database_column == database_column,
+            )
+            exists = connection.execute(
+                select(column_catalog.c.dataset_id).where(condition)
+            ).first()
+            if exists:
+                connection.execute(update(column_catalog).where(condition).values(**values))
+            else:
+                connection.execute(
+                    insert(column_catalog).values(
+                        dataset_id=dataset_id, database_column=database_column, **values
+                    )
+                )
+
+    return get_semantic_catalog(dataset_id)
+
+
+def get_semantic_catalog(dataset_id: str) -> dict:
+    """Return business definitions alongside the profiled physical columns."""
+    engine = get_engine()
+    metadata = MetaData()
+    registry = _registry(metadata)
+    dataset_catalog, column_catalog = _semantic_tables(metadata)
+    metadata.create_all(engine)
+
+    with engine.connect() as connection:
+        dataset = connection.execute(
+            select(registry).where(registry.c.id == dataset_id)
+        ).mappings().one_or_none()
+        if dataset is None:
+            raise LookupError("Dataset was not found.")
+
+        semantic_dataset = connection.execute(
+            select(dataset_catalog).where(dataset_catalog.c.dataset_id == dataset_id)
+        ).mappings().one_or_none()
+        semantic_columns = connection.execute(
+            select(column_catalog).where(column_catalog.c.dataset_id == dataset_id)
+        ).mappings().all()
+
+    semantic_by_column = {row["database_column"]: dict(row) for row in semantic_columns}
+    profile = profile_dataset(dataset_id)
+    columns = []
+    for column in profile["columns"]:
+        semantic = semantic_by_column.get(column["database_name"])
+        columns.append({
+            **column,
+            "business_name": semantic["business_name"] if semantic else None,
+            "description": semantic["description"] if semantic else None,
+            "semantic_type": semantic["semantic_type"] if semantic else "unknown",
+            "synonyms": semantic["synonyms"] if semantic else [],
+        })
+
+    return {
+        "dataset_id": dataset_id,
+        "name": dataset["name"],
+        "business_name": semantic_dataset["business_name"] if semantic_dataset else None,
+        "description": semantic_dataset["description"] if semantic_dataset else None,
+        "columns": columns,
+    }
