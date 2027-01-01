@@ -20,7 +20,7 @@ from insightflow_ai.schemas.datasets import (
 from insightflow_ai.services.dataset_import import import_public_csv, list_imported_datasets
 from insightflow_ai.services.dataset_management import delete_dataset
 from insightflow_ai.services.dataset_profiling import profile_dataset
-from insightflow_ai.services.semantic_catalog import get_semantic_catalog, save_semantic_catalog
+from insightflow_ai.services.semantic_catalog import generate_semantic_catalog, get_semantic_catalog
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +102,7 @@ async def import_dataset(request: DatasetImportRequest) -> DatasetImportResponse
         connector = connector_registry.get(request.connector_type)
         columns, rows = await connector.load(str(request.source_url))
         result = import_public_csv(request.name, str(request.source_url), columns, rows)
+        generate_semantic_catalog(result["id"])
         return DatasetImportResponse(**result)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -170,23 +171,3 @@ def read_semantic_catalog(dataset_id: str) -> SemanticCatalogResponse:
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Semantic catalog is unavailable.") from exc
 
-
-@app.post(
-    "/api/v1/datasets/{dataset_id}/semantic-catalog",
-    response_model=SemanticCatalogResponse,
-    tags=["Semantic Catalog"],
-)
-def write_semantic_catalog(
-    dataset_id: str, request: SemanticCatalogRequest
-) -> SemanticCatalogResponse:
-    """Save user-provided business meaning for a dataset and its columns."""
-    try:
-        return SemanticCatalogResponse(
-            **save_semantic_catalog(dataset_id, request.model_dump())
-        )
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except SQLAlchemyError as exc:
-        raise HTTPException(status_code=503, detail="Semantic catalog could not be saved.") from exc
