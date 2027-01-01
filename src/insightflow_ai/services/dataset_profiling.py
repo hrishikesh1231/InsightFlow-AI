@@ -16,7 +16,7 @@ def _infer_type(values: list[str]) -> str:
         return "unknown"
 
     lowered = {value.lower() for value in cleaned}
-    if lowered <= {"true", "false", "yes", "no", "0", "1"}:
+    if lowered <= {"true", "false", "yes", "no"}:
         return "boolean"
 
     try:
