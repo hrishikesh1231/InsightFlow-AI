@@ -324,3 +324,25 @@
 - Source and frontend changes committed on feature/semantic-catalog.
 - No Python test suite, React production build, or live Neon execution was run from this environment.
 - Verify with two datasets containing a known matching key; a workspace with fewer than two datasets should return a clear message.
+
+
+
+### 2027-01-02 — Make single-dataset workspaces first-class
+
+**Goal**
+- Ensure a workspace can contain one dataset and does not imply that multiple datasets are required for analysis.
+
+**Changes made**
+- Updated the Data Workspaces page heading and description to describe general data analysis, not only multi-dataset analysis.
+- Changed the empty-workspace guidance: adding one dataset is sufficient to prepare a workspace; more datasets can be added later when a question requires them.
+- Kept relationship discovery as an optional cross-dataset capability. Its action remains disabled when fewer than two datasets are present because there is no cross-dataset relationship to discover.
+- Added an explicit explanation that a single-dataset workspace remains valid even though relationship discovery is unavailable.
+
+**Architecture clarification**
+- Dataset count must not be a prerequisite for future question answering or SQL generation.
+- A one-dataset question uses that dataset's schema, profile, and semantic metadata. Relationship discovery and JOIN planning are only relevant when a question spans multiple datasets.
+- This UI change removes the misleading two-dataset requirement; it does not claim that the natural-language SQL analysis engine is already implemented.
+
+**Verification**
+- Frontend and development log changes committed on `feature/semantic-catalog`.
+- No local React build or browser test was run from this environment.
