@@ -88,6 +88,7 @@ function Workspaces({ workspaces, datasets, onRefresh }) {
   const [error, setError] = useState("");
   const [relationshipResult, setRelationshipResult] = useState(null);
   const [discovering, setDiscovering] = useState(false);
+  const datasetCount = (active?.datasets || []).length;
 
   async function createWorkspace() {
     if (!name.trim()) return;
@@ -120,7 +121,7 @@ function Workspaces({ workspaces, datasets, onRefresh }) {
   }
   const memberIds = new Set((active?.datasets || []).map(item => item.id));
   return <>
-    <div className="page-heading"><div><div className="eyebrow">MULTI-DATASET ANALYSIS</div><h1>Data Workspaces</h1><p>Group related datasets so InsightFlow can understand and analyse them together.</p></div></div>
+    <div className="page-heading"><div><div className="eyebrow">DATA ANALYSIS</div><h1>Data Workspaces</h1><p>Create an analysis workspace with one dataset or combine multiple datasets when your question needs them.</p></div></div>
     {error && <div className="alert">{error}</div>}
     <div className="panel workspace-panel">
       <div className="table-header"><div><strong>Create a workspace</strong><p className="panel-subtitle">For example, create “Sales analysis” to group customers and orders.</p></div></div>
@@ -144,7 +145,7 @@ function Workspaces({ workspaces, datasets, onRefresh }) {
         </select>
         <button className="secondary-button" disabled={busy || !selectedDatasetId} onClick={addDataset}><Plus size={14}/> Add dataset</button>
       </div>
-      {active.datasets?.length ? <div className="workspace-member-list">{active.datasets.map(item => <div key={item.id}><div><strong>{item.name}</strong><small>{item.table_name} · {Number(item.row_count).toLocaleString()} rows</small></div><button className="danger-button" disabled={busy} onClick={() => removeDataset(item.id)}>Remove</button></div>)}</div> : <div className="relationship-empty">No datasets added yet. Add at least two related datasets to prepare for combined analysis.</div>}
+      {active.datasets?.length ? <div className="workspace-member-list">{active.datasets.map(item => <div key={item.id}><div><strong>{item.name}</strong><small>{item.table_name} · {Number(item.row_count).toLocaleString()} rows</small></div><button className="danger-button" disabled={busy} onClick={() => removeDataset(item.id)}>Remove</button></div>)}</div> : <div className="relationship-empty">No datasets added yet. Add one dataset to prepare this workspace for analysis. You can add more later when a question requires combining data.</div>}
       <div className="workspace-relationship-action">
         <div><strong>Relationship Discovery</strong><p className="panel-subtitle">Scan only datasets in this workspace and identify likely join keys.</p></div>
         <button className="secondary-button" disabled={busy || discovering || (active.datasets || []).length < 2} onClick={discoverWorkspaceRelationships}>
@@ -152,7 +153,7 @@ function Workspaces({ workspaces, datasets, onRefresh }) {
           {discovering ? "Discovering…" : "Discover relationships"}
         </button>
       </div>
-      {relationshipResult && (relationshipResult.relationships.length ? <div className="responsive-table"><table><thead><tr><th>FROM DATASET</th><th>FROM COLUMN</th><th>TO DATASET</th><th>TO COLUMN</th><th>CONFIDENCE</th><th>EVIDENCE</th></tr></thead><tbody>{relationshipResult.relationships.map((item, index) => <tr key={index}><td>{item.source_dataset_name}</td><td><code>{item.source_column}</code></td><td>{item.target_dataset_name}</td><td><code>{item.target_column}</code></td><td><span className="type-pill">{Math.round(item.confidence * 100)}%</span></td><td className="semantic-description">{item.evidence}</td></tr>)}</tbody></table></div> : <div className="relationship-empty">{relationshipResult.message || "No likely relationships found."}</div>)}
+      {datasetCount < 2 && <div className="relationship-empty">Relationship discovery is unavailable with one dataset because there are no cross-dataset joins to find. Your workspace is still valid with this single dataset.</div>}\n      {relationshipResult && (relationshipResult.relationships.length ? <div className="responsive-table"><table><thead><tr><th>FROM DATASET</th><th>FROM COLUMN</th><th>TO DATASET</th><th>TO COLUMN</th><th>CONFIDENCE</th><th>EVIDENCE</th></tr></thead><tbody>{relationshipResult.relationships.map((item, index) => <tr key={index}><td>{item.source_dataset_name}</td><td><code>{item.source_column}</code></td><td>{item.target_dataset_name}</td><td><code>{item.target_column}</code></td><td><span className="type-pill">{Math.round(item.confidence * 100)}%</span></td><td className="semantic-description">{item.evidence}</td></tr>)}</tbody></table></div> : <div className="relationship-empty">{relationshipResult.message || "No likely relationships found."}</div>)}
       {relationshipResult && <div className="semantic-footer"><ShieldCheck size={14}/><span>Scanned {relationshipResult.scanned_datasets} workspace datasets. Matches are candidates, not verified foreign keys.</span></div>}
     </div>}
   </>;
