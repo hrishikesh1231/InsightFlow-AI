@@ -299,3 +299,28 @@
 **Verification**
 - Changes committed to `feature/semantic-catalog`.
 - No local backend tests, migration against Neon, or frontend production build have been run in this environment. Run the migration before starting the API.
+
+
+### 2027-01-02 — Workspace-scoped relationship discovery
+
+**Goal**
+- Discover likely joins among datasets in the selected workspace, rather than scanning every dataset imported into the account.
+
+**Changes made**
+- Extended relationship discovery with an optional allowlist of candidate dataset IDs.
+- Added workspace discovery that reads workspace membership and scans each member only against other members.
+- Added POST /api/v1/workspaces/{workspace_id}/relationships/discover.
+- Added a workspace UI action and read-only results table showing source/target datasets, join columns, heuristic confidence, and matching-value evidence.
+- Duplicate reverse-direction candidates are collapsed for display.
+- Discovery remains on-demand and does not copy or alter source rows.
+
+**Limitations**
+- The relationship catalog remains a runtime-created table and should later be formalized through an Alembic migration.
+- Confidence is a heuristic score, not a calibrated probability or proof of referential integrity.
+- Discovery uses bounded first-1,000-value samples and recognizable key names; it can miss valid relationships and produce false positives.
+- This is not yet a multi-hop join graph or executable join plan.
+
+**Verification**
+- Source and frontend changes committed on feature/semantic-catalog.
+- No Python test suite, React production build, or live Neon execution was run from this environment.
+- Verify with two datasets containing a known matching key; a workspace with fewer than two datasets should return a clear message.
