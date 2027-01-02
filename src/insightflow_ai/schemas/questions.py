@@ -16,3 +16,5 @@ class SQLDraftResponse(BaseModel):
     model: str
     status: str = "draft"
     execution_enabled: bool = False
+    validation_status: str = "not_checked"
+    validation_errors: list[str] = Field(default_factory=list)
