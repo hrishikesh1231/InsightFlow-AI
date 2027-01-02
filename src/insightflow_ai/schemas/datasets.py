@@ -87,3 +87,12 @@ class DatasetRelationshipsResponse(BaseModel):
     dataset_id: str
     relationships: list[DatasetRelationshipResponse]
     scanned_datasets: int
+
+
+class WorkspaceCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=2000)
+
+
+class WorkspaceDatasetRequest(BaseModel):
+    dataset_id: str = Field(min_length=1, max_length=32)
