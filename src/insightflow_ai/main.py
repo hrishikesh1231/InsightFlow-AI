@@ -16,12 +16,15 @@ from insightflow_ai.schemas.datasets import (
     DatasetProfileResponse,
     SemanticCatalogResponse,
     DatasetRelationshipsResponse,
+    WorkspaceCreateRequest,
+    WorkspaceDatasetRequest,
 )
 from insightflow_ai.services.dataset_import import import_public_csv, list_imported_datasets
 from insightflow_ai.services.dataset_management import delete_dataset
 from insightflow_ai.services.dataset_profiling import profile_dataset
 from insightflow_ai.services.semantic_catalog import generate_semantic_catalog, get_semantic_catalog
 from insightflow_ai.services.relationship_discovery import discover_relationships
+from insightflow_ai.services.workspaces import list_workspaces, create_workspace, get_workspace, add_dataset, remove_dataset
 
 logger = logging.getLogger(__name__)
 
@@ -188,3 +191,52 @@ def run_relationship_discovery(dataset_id: str) -> DatasetRelationshipsResponse:
     except SQLAlchemyError as exc:
         logger.exception("Relationship discovery failed for dataset_id=%s", dataset_id)
         raise HTTPException(status_code=503, detail="Relationship discovery is unavailable.") from exc
+
+
+
+@app.get("/api/v1/workspaces", tags=["Workspaces"])
+def read_workspaces() -> list[dict]:
+    try:
+        return list_workspaces()
+    except SQLAlchemyError as exc:
+        logger.exception("Could not list workspaces")
+        raise HTTPException(status_code=503, detail="Workspaces are unavailable. Run database migrations.") from exc
+
+
+@app.post("/api/v1/workspaces", tags=["Workspaces"])
+def new_workspace(request: WorkspaceCreateRequest) -> dict:
+    try:
+        return create_workspace(request.name, request.description)
+    except SQLAlchemyError as exc:
+        logger.exception("Could not create workspace")
+        raise HTTPException(status_code=503, detail="Workspace could not be created. Run database migrations.") from exc
+
+
+@app.get("/api/v1/workspaces/{workspace_id}", tags=["Workspaces"])
+def read_workspace(workspace_id: str) -> dict:
+    try:
+        return get_workspace(workspace_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Workspace could not be loaded. Run database migrations.") from exc
+
+
+@app.post("/api/v1/workspaces/{workspace_id}/datasets", tags=["Workspaces"])
+def include_dataset(workspace_id: str, request: WorkspaceDatasetRequest) -> dict:
+    try:
+        return add_dataset(workspace_id, request.dataset_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Dataset could not be added to the workspace.") from exc
+
+
+@app.delete("/api/v1/workspaces/{workspace_id}/datasets/{dataset_id}", tags=["Workspaces"])
+def exclude_dataset(workspace_id: str, dataset_id: str) -> dict:
+    try:
+        return remove_dataset(workspace_id, dataset_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Dataset could not be removed from the workspace.") from exc
