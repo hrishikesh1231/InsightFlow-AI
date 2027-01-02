@@ -425,3 +425,27 @@
 **Verification status**
 - Source changes and automated test cases committed to `feature/semantic-catalog`.
 - Tests, dependency resolution, and frontend production build have not been run in the assistant environment. Run `uv sync`, `uv run pytest`, and `npm run build` locally and report any failures before enabling execution.
+
+
+### 2027-01-02 — Read-only SQL execution foundation
+
+**Goal**
+- Add an explicit execution step after SQL draft validation, without reusing the application's dataset-management database credential.
+
+**Changes made**
+- Added optional `QUERY_DATABASE_URL`, query timeout and maximum result-row settings.
+- Added a separate SQLAlchemy query engine and execution service.
+- Re-parses SQL as PostgreSQL, applies a bounded SQL LIMIT, opens a transaction in read-only mode, sets PostgreSQL statement and idle-transaction timeouts, and returns JSON-safe rows.
+- Added `POST /api/v1/workspaces/{workspace_id}/sql/execute`; it rebuilds the selected workspace schema, validates the submitted SQL again, and executes only when validation passes.
+- Added frontend Run query action and tabular result display. Execution is disabled unless validation passed.
+- Documented the separate connection variables in `.env.example`.
+
+**Mandatory deployment setup**
+- `QUERY_DATABASE_URL` must connect as a dedicated PostgreSQL login role with SELECT privileges only on approved dataset tables. Do not point it at the application owner/admin credential.
+- The query role needs schema USAGE and SELECT on current dataset tables. Configure default privileges for the dataset-owner role so newly imported dataset tables are readable by the query role.
+- If `QUERY_DATABASE_URL` is unset, execution intentionally fails closed. Existing import and management APIs continue using `DATABASE_URL`.
+
+**Limitations / safety**
+- Application-level SQLGlot validation plus `SET TRANSACTION READ ONLY` is defense in depth, not a substitute for a genuinely restricted PostgreSQL role. A read-only role must not own tables or have elevated privileges.
+- The result cap bounds returned rows and generated SQL LIMIT; statement timeout limits runtime. This is an early implementation, not a multi-tenant production security review.
+- No frontend build, test suite, Neon permission test, or live query execution was run by the assistant. Validate locally before relying on it.
