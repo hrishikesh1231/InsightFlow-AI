@@ -12,6 +12,7 @@ dependencies = [
     "google-genai>=2.5,<4.0",
     "pydantic-settings>=2.16.4",
     "sqlalchemy>=2.0,<3.0",
+    "sqlglot>=26.0,<30.0",
     "psycopg[binary]>=3.2,<4.0",
     "uvicorn[standard]>=0.58.0",
 ]
