@@ -19,6 +19,7 @@ export const api = {
   datasets: () => request("/api/v1/datasets"),
   profile: (id) => request(`/api/v1/datasets/${encodeURIComponent(id)}/profile`),
   semanticCatalog: (id) => request(`/api/v1/datasets/${encodeURIComponent(id)}/semantic-catalog`),
+  discoverRelationships: (id) => request(`/api/v1/datasets/${encodeURIComponent(id)}/relationships/discover`, { method: "POST" }),
   deleteDataset: (id) => request(`/api/v1/datasets/${encodeURIComponent(id)}`, { method: "DELETE" }),
   preview: (data) => request("/api/v1/datasets/preview", { method: "POST", body: JSON.stringify(data) }),
   importDataset: (data) => request("/api/v1/datasets/import", { method: "POST", body: JSON.stringify(data) })
