@@ -67,3 +67,23 @@ class SemanticCatalogResponse(BaseModel):
     business_name: str | None = None
     description: str | None = None
     columns: list[SemanticColumnResponse]
+
+
+class DatasetRelationshipResponse(BaseModel):
+    source_dataset_id: str
+    source_dataset_name: str
+    source_column: str
+    target_dataset_id: str
+    target_dataset_name: str
+    target_column: str
+    confidence: float
+    overlap_ratio: float
+    target_uniqueness: float
+    matched_values: int
+    evidence: str
+
+
+class DatasetRelationshipsResponse(BaseModel):
+    dataset_id: str
+    relationships: list[DatasetRelationshipResponse]
+    scanned_datasets: int
