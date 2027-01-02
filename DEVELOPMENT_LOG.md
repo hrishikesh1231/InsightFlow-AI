@@ -401,3 +401,27 @@
 **Verification**
 - Frontend source and styles committed to `feature/semantic-catalog`.
 - No frontend production build or browser automation was run by the assistant. Pull the branch and verify loading, success, error, retry, copy, and mobile layout locally.
+
+
+### 2027-01-02 — SQL draft validation with SQLGlot
+
+**Goal**
+- Add a validation checkpoint after Gemini drafts SQL and before any future execution capability.
+
+**Changes made**
+- Added SQLGlot as a backend dependency and created `services/sql_validation.py`.
+- The validator parses SQL using the PostgreSQL dialect, requires exactly one statement, allows SELECT/UNION-style query roots, rejects DML/DDL/command nodes, and rejects `SELECT INTO`.
+- Checks referenced physical tables against datasets in the selected workspace and checks referenced columns against workspace schema metadata.
+- Added `validation_status` and `validation_errors` to the SQL draft response.
+- Connected validation to the existing SQL-draft endpoint; Gemini generation remains separate and SQL is still never executed.
+- Updated Ask InsightFlow to show validation status and actionable validation errors separately from execution status.
+- Added pytest cases for valid SELECT, DELETE, unknown table, unknown column, multiple statements, and SELECT INTO.
+
+**Limitations and safety boundary**
+- This is a first conservative application-level validator, not a complete SQL security boundary. Unqualified columns are currently checked against the workspace-wide column set, not resolved for ambiguity across every query scope. Complex nested queries, CTE lineage, and advanced SQL constructs need further tests and stricter scope-aware validation.
+- A parsed SELECT can still call database functions with side effects or consume excessive resources. Do not execute generated SQL until a dedicated least-privilege read-only database role, statement timeout, row limits, and transaction safeguards are implemented.
+- Validation passing confirms only the implemented structural/schema checks. It does not prove business correctness or that the query will execute successfully.
+
+**Verification status**
+- Source changes and automated test cases committed to `feature/semantic-catalog`.
+- Tests, dependency resolution, and frontend production build have not been run in the assistant environment. Run `uv sync`, `uv run pytest`, and `npm run build` locally and report any failures before enabling execution.
