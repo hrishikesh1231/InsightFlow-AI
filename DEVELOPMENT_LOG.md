@@ -252,3 +252,28 @@
 **Verification status**
 - Source updates are committed to `feature/semantic-catalog`.
 - The assistant has not run the React production build or exercised the API against the user's Neon database. Pull and verify locally before relying on the UI.
+
+
+### 2027-01-02 — Initial relationship discovery
+
+**Goal**
+- Detect likely foreign-key relationships between imported datasets so future SQL generation can choose joins using evidence rather than guessing.
+
+**Changes made**
+- Added a relationship-discovery service that compares a selected dataset with other registered datasets.
+- Candidate columns must follow recognizable key naming conventions (for example, a `customer_id` source column and an `id` column in a dataset named `customers`).
+- The service samples up to 1,000 non-null values per candidate column, then measures source-value coverage and target uniqueness.
+- Candidate relationships are persisted in `dataset_relationship_catalog` with confidence, match counts, coverage, uniqueness, and a human-readable evidence summary.
+- Added POST `/api/v1/datasets/{dataset_id}/relationships/discover`.
+- Added a Relationship Discovery panel to the dataset workspace with an explicit scan action and read-only results.
+- Discovery is on-demand; it does not run on every page load or modify imported data.
+
+**Important limitations**
+- This is a heuristic first version, not authoritative foreign-key discovery. It can miss relationships with unusual names and can produce false positives when sampled values coincidentally overlap.
+- Samples are bounded and currently use the first 1,000 non-null values; they are not randomized. A later version should use database-side sampling and broader profiling for large tables.
+- The current version only considers recognizable column-name pairs and only accepts candidates with at least 50% source-value coverage and 80% target uniqueness.
+- Relationship catalog table creation currently follows the project's runtime SQLAlchemy metadata pattern; it should be moved into an Alembic migration before production use.
+- Automated tests, frontend build, and live Neon verification have not been run from this environment.
+
+**Next**
+- Test using two datasets with known matching keys (for example, orders and customers); a single Iris dataset should correctly produce no cross-dataset relationships.
