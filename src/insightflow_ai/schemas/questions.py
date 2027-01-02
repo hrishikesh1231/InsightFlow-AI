@@ -18,3 +18,13 @@ class SQLDraftResponse(BaseModel):
     execution_enabled: bool = False
     validation_status: str = "not_checked"
     validation_errors: list[str] = Field(default_factory=list)
+
+
+class SQLExecutionResponse(BaseModel):
+    workspace_id: str
+    columns: list[str]
+    rows: list[dict]
+    row_count: int
+    truncated: bool
+    max_rows: int
+    execution_status: str = "completed"
