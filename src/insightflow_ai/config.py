@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     """Typed settings for the InsightFlow AI backend."""
 
     database_url: str
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
 
     model_config = SettingsConfigDict(
         env_file=".env",
