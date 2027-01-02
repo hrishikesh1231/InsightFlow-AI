@@ -16,6 +16,7 @@ from insightflow_ai.schemas.datasets import (
     DatasetProfileResponse,
     SemanticCatalogResponse,
     DatasetRelationshipsResponse,
+    WorkspaceRelationshipsResponse,
     WorkspaceCreateRequest,
     WorkspaceDatasetRequest,
 )
@@ -23,7 +24,7 @@ from insightflow_ai.services.dataset_import import import_public_csv, list_impor
 from insightflow_ai.services.dataset_management import delete_dataset
 from insightflow_ai.services.dataset_profiling import profile_dataset
 from insightflow_ai.services.semantic_catalog import generate_semantic_catalog, get_semantic_catalog
-from insightflow_ai.services.relationship_discovery import discover_relationships
+from insightflow_ai.services.relationship_discovery import discover_relationships, discover_workspace_relationships
 from insightflow_ai.services.workspaces import list_workspaces, create_workspace, get_workspace, add_dataset, remove_dataset
 
 logger = logging.getLogger(__name__)
@@ -192,6 +193,19 @@ def run_relationship_discovery(dataset_id: str) -> DatasetRelationshipsResponse:
         logger.exception("Relationship discovery failed for dataset_id=%s", dataset_id)
         raise HTTPException(status_code=503, detail="Relationship discovery is unavailable.") from exc
 
+
+
+
+@app.post("/api/v1/workspaces/{workspace_id}/relationships/discover", response_model=WorkspaceRelationshipsResponse, tags=["Relationships"])
+def run_workspace_relationship_discovery(workspace_id: str) -> WorkspaceRelationshipsResponse:
+    """Discover likely joins only among datasets in the selected workspace."""
+    try:
+        return WorkspaceRelationshipsResponse(**discover_workspace_relationships(workspace_id))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        logger.exception("Workspace relationship discovery failed for workspace_id=%s", workspace_id)
+        raise HTTPException(status_code=503, detail="Workspace relationship discovery is unavailable.") from exc
 
 
 @app.get("/api/v1/workspaces", tags=["Workspaces"])
