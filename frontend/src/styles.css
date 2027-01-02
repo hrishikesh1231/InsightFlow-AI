@@ -56,3 +56,16 @@
 .relationship-empty{padding:20px 18px;color:#858b9d;font-size:10px;line-height:1.6}
 .relationship-panel .semantic-footer{border-top:1px solid #eff0f4}
 @media(max-width:700px){.relationship-panel .table-header{align-items:flex-start;flex-direction:column}.relationship-panel .table-header button{width:100%}}
+
+
+/* Data Workspaces */
+.workspace-create-form,.workspace-add-row{display:flex;gap:12px;align-items:center;padding:16px;flex-wrap:wrap}
+.workspace-create-form input,.workspace-add-row select{flex:1;min-width:190px;background:var(--surface, #fff);border:1px solid var(--border, #e5e7eb);border-radius:9px;padding:11px 12px;color:inherit;font:inherit}
+.workspace-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin:14px 0 22px}
+.workspace-card{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:17px;border:1px solid var(--border, #e5e7eb);border-radius:12px;background:var(--surface, #fff);color:inherit;text-align:left;cursor:pointer}
+.workspace-card.selected{border-color:var(--accent, #777);box-shadow:0 0 0 1px var(--accent, #777)}
+.workspace-card small,.workspace-member-list small{color:var(--muted, #777)}
+.workspace-member-list{padding:0 16px 16px}
+.workspace-member-list>div{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid var(--border, #e5e7eb)}
+.workspace-member-list>div>div{display:flex;flex-direction:column;gap:4px}
+@media(max-width:650px){.workspace-create-form,.workspace-add-row{align-items:stretch;flex-direction:column}.workspace-create-form>* ,.workspace-add-row>*{width:100%}}
