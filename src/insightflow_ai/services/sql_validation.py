@@ -32,6 +32,9 @@ def validate_sql_draft(sql: str, datasets: list[dict]) -> dict:
     if not isinstance(tree, (exp.Select, exp.Union, exp.Intersect, exp.Except)):
         return {"status": "rejected", "errors": ["Only a SELECT query is allowed."]}
 
+    if tree.args.get("into") is not None:
+        return {"status": "rejected", "errors": ["SELECT INTO is not allowed because it creates a database object."]}
+
     forbidden = [node for node in tree.walk() if isinstance(node, FORBIDDEN_NODES)]
     if forbidden:
         return {"status": "rejected", "errors": [f"Prohibited SQL operation: {type(forbidden[0]).__name__.upper()}."]}
