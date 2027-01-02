@@ -169,3 +169,5 @@
 }
 
 .validation-notice{display:flex;gap:10px;padding:13px 14px;margin-top:18px;border:1px solid #dcdcf4;border-radius:9px;background:#f7f7ff;color:#5558a8}.validation-notice>svg{flex-shrink:0;margin-top:1px}.validation-notice strong{font-size:10px}.validation-notice p{margin:4px 0 0;font-size:9px;line-height:1.55;color:#74799a}.validation-notice ul{margin:8px 0 0;padding-left:17px;font-size:10px;line-height:1.7;color:#a04444}.validation-passed{border-color:#cce8d6;background:#f1faf4;color:#287c4b}.validation-passed p{color:#648a70}.validation-rejected{border-color:#f0caca;background:#fff5f5;color:#a33c3c}.validation-rejected p{color:#986b6b}
+
+.result-action-buttons{display:flex;gap:9px;flex-wrap:wrap}.query-results{margin-top:18px;overflow:hidden}.query-results .table-header{padding:15px 17px}.query-results .responsive-table{max-height:420px;overflow:auto}.query-results table{min-width:520px}.query-results td{max-width:280px;overflow-wrap:anywhere}
