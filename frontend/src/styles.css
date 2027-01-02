@@ -69,3 +69,9 @@
 .workspace-member-list>div{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid var(--border, #e5e7eb)}
 .workspace-member-list>div>div{display:flex;flex-direction:column;gap:4px}
 @media(max-width:650px){.workspace-create-form,.workspace-add-row{align-items:stretch;flex-direction:column}.workspace-create-form>* ,.workspace-add-row>*{width:100%}}
+
+
+/* Workspace relationship discovery */
+.workspace-relationship-action{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 16px;border-top:1px solid var(--border, #e5e7eb)}
+.workspace-relationship-action>div{min-width:0}
+@media(max-width:650px){.workspace-relationship-action{align-items:stretch;flex-direction:column}.workspace-relationship-action button{width:100%;justify-content:center}}
