@@ -5,12 +5,14 @@ import { api } from "./api";
 const navItems = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "datasets", label: "Datasets", icon: Database },
+  { id: "workspaces", label: "Data Workspaces", icon: Layers3 },
   { id: "ask", label: "Ask InsightFlow", icon: Sparkles }
 ];
 
 function App() {
   const [page, setPage] = useState("overview");
   const [datasets, setDatasets] = useState([]);
+  const [workspaces, setWorkspaces] = useState([]);
   const [connectors, setConnectors] = useState([]);
   const [dbStatus, setDbStatus] = useState("checking");
   const [loading, setLoading] = useState(true);
@@ -23,10 +25,11 @@ function App() {
     setLoading(true);
     setError("");
     try {
-      const [items, types, health] = await Promise.all([
-        api.datasets(), api.connectors(), api.health()
+      const [items, types, health, spaces] = await Promise.all([
+        api.datasets(), api.connectors(), api.health(), api.workspaces()
       ]);
       setDatasets(items);
+      setWorkspaces(spaces);
       setConnectors(types.connectors || []);
       setDbStatus(health.database === "connected" ? "connected" : "unavailable");
     } catch (err) {
@@ -62,6 +65,7 @@ function App() {
         <div className="content">
           {selectedDataset ? <DatasetDetail dataset={selectedDataset} onBack={() => setSelectedDataset(null)} onDeleted={() => { setSelectedDataset(null); refresh(); }} /> : <>
             {page === "overview" && <Overview datasets={datasets} loading={loading} error={error} dbStatus={dbStatus} connectors={connectors} onAdd={() => setShowImport(true)} onNavigate={setPage} onRefresh={refresh} />}
+            {page === "workspaces" && <Workspaces workspaces={workspaces} datasets={datasets} onRefresh={refresh} />}
             {page === "datasets" && <Datasets datasets={filtered} loading={loading} error={error} search={search} setSearch={setSearch} onAdd={() => setShowImport(true)} onSelect={setSelectedDataset} onRefresh={refresh} />}
             {page === "ask" && <AskPage datasets={datasets} onNavigate={setPage} />}
           </>}
@@ -72,6 +76,69 @@ function App() {
       {showImport && <ImportModal onClose={() => setShowImport(false)} onImported={() => { setShowImport(false); setPage("datasets"); refresh(); }} />}
     </div>
   );
+}
+
+
+function Workspaces({ workspaces, datasets, onRefresh }) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [selectedDatasetId, setSelectedDatasetId] = useState("");
+  const [active, setActive] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function createWorkspace() {
+    if (!name.trim()) return;
+    setBusy(true); setError("");
+    try {
+      const created = await api.createWorkspace({ name: name.trim(), description: description.trim() || null });
+      setName(""); setDescription(""); setActive(created); await onRefresh();
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  async function selectWorkspace(id) {
+    setBusy(true); setError("");
+    try { setActive(await api.workspace(id)); } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  async function addDataset() {
+    if (!active || !selectedDatasetId) return;
+    setBusy(true); setError("");
+    try { setActive(await api.addDatasetToWorkspace(active.id, selectedDatasetId)); setSelectedDatasetId(""); await onRefresh(); }
+    catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  async function removeDataset(id) {
+    setBusy(true); setError("");
+    try { setActive(await api.removeDatasetFromWorkspace(active.id, id)); await onRefresh(); }
+    catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  const memberIds = new Set((active?.datasets || []).map(item => item.id));
+  return <>
+    <div className="page-heading"><div><div className="eyebrow">MULTI-DATASET ANALYSIS</div><h1>Data Workspaces</h1><p>Group related datasets so InsightFlow can understand and analyse them together.</p></div></div>
+    {error && <div className="alert">{error}</div>}
+    <div className="panel workspace-panel">
+      <div className="table-header"><div><strong>Create a workspace</strong><p className="panel-subtitle">For example, create “Sales analysis” to group customers and orders.</p></div></div>
+      <div className="workspace-create-form">
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="Workspace name" maxLength={120}/>
+        <input value={description} onChange={e => setDescription(e.target.value)} placeholder="Description (optional)" maxLength={2000}/>
+        <button className="primary-button" disabled={busy || !name.trim()} onClick={createWorkspace}><Plus size={15}/> Create workspace</button>
+      </div>
+    </div>
+    <div className="section-row"><div><h2>Your workspaces</h2><p>Choose a workspace to manage its datasets.</p></div><button className="text-button" onClick={onRefresh}>Refresh <RefreshCw size={14}/></button></div>
+    <div className="workspace-card-grid">
+      {workspaces.map(item => <button key={item.id} className={`workspace-card ${active?.id === item.id ? "selected" : ""}`} onClick={() => selectWorkspace(item.id)}><Layers3 size={18}/><strong>{item.name}</strong><small>{item.dataset_count} datasets</small></button>)}
+      {!workspaces.length && <div className="panel relationship-empty">No workspaces yet. Create your first workspace above.</div>}
+    </div>
+    {active && <div className="panel workspace-panel">
+      <div className="table-header"><div><strong>{active.name}</strong><p className="panel-subtitle">{active.description || "Datasets grouped for shared analysis."}</p></div><span>{active.dataset_count} datasets</span></div>
+      <div className="workspace-add-row">
+        <select value={selectedDatasetId} onChange={e => setSelectedDatasetId(e.target.value)}>
+          <option value="">Select an imported dataset…</option>
+          {datasets.filter(item => !memberIds.has(item.id)).map(item => <option key={item.id} value={item.id}>{item.name} · {item.row_count} rows</option>)}
+        </select>
+        <button className="secondary-button" disabled={busy || !selectedDatasetId} onClick={addDataset}><Plus size={14}/> Add dataset</button>
+      </div>
+      {active.datasets?.length ? <div className="workspace-member-list">{active.datasets.map(item => <div key={item.id}><div><strong>{item.name}</strong><small>{item.table_name} · {Number(item.row_count).toLocaleString()} rows</small></div><button className="danger-button" disabled={busy} onClick={() => removeDataset(item.id)}>Remove</button></div>)}</div> : <div className="relationship-empty">No datasets added yet. Add at least two related datasets to prepare for combined analysis.</div>}
+    </div>}
+  </>;
 }
 
 function Overview({ datasets, loading, error, dbStatus, connectors, onAdd, onNavigate, onRefresh }) {
