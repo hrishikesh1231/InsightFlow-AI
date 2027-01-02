@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     """Typed settings for the InsightFlow AI backend."""
 
     database_url: str
+    query_database_url: str | None = None
+    query_statement_timeout_ms: int = 5000
+    query_max_rows: int = 200
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.8-flash"
 
