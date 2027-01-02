@@ -294,7 +294,7 @@
 **Not yet implemented**
 - Workspace-scoped relationship discovery and join graph.
 - Question answering, safe SQL generation/execution, and report output.
-- Workspace deletion and dataset-deletion cleanup for membership records should be added before production use.
+- Dataset deletion now removes its workspace membership references in the same transaction. Workspace deletion is not yet exposed.
 
 **Verification**
 - Changes committed to `feature/semantic-catalog`.
