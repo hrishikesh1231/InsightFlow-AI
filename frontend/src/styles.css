@@ -48,3 +48,11 @@
 .semantic-description{white-space:normal;min-width:130px;max-width:250px;line-height:1.5}
 .semantic-footer{display:flex;align-items:center;gap:7px;padding:12px 18px;color:#7775ce;font-size:9px;background:#fafaff}
 @media(max-width:700px){.semantic-summary{grid-template-columns:1fr}}
+
+
+/* Relationship discovery */
+.relationship-panel{margin-bottom:17px;overflow:hidden}
+.relationship-panel .table-header{gap:14px;align-items:center}
+.relationship-empty{padding:20px 18px;color:#858b9d;font-size:10px;line-height:1.6}
+.relationship-panel .semantic-footer{border-top:1px solid #eff0f4}
+@media(max-width:700px){.relationship-panel .table-header{align-items:flex-start;flex-direction:column}.relationship-panel .table-header button{width:100%}}
