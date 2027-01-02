@@ -28,3 +28,7 @@ class SQLExecutionResponse(BaseModel):
     truncated: bool
     max_rows: int
     execution_status: str = "completed"
+
+
+class SQLExecutionRequest(BaseModel):
+    sql: str = Field(min_length=1, max_length=20000)
