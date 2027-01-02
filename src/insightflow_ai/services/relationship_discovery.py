@@ -55,7 +55,7 @@ def _sample_values(connection, table: Table, column: str) -> list[str]:
     return [str(value).strip() for value in values if str(value).strip()]
 
 
-def discover_relationships(dataset_id: str) -> dict:
+def discover_relationships(dataset_id: str, candidate_dataset_ids: set[str] | None = None) -> dict:
     """Find likely links from this dataset to every other registered dataset.
 
     This is a bounded heuristic scan, not proof of a declared database foreign key.
@@ -81,6 +81,8 @@ def discover_relationships(dataset_id: str) -> dict:
 
         for target in datasets:
             if target["id"] == dataset_id:
+                continue
+            if candidate_dataset_ids is not None and target["id"] not in candidate_dataset_ids:
                 continue
             target_table = Table(target["table_name"], MetaData(), autoload_with=connection)
             for source_mapping, target_mapping in product(source["columns"], target["columns"]):
@@ -124,4 +126,29 @@ def discover_relationships(dataset_id: str) -> dict:
                     "target_dataset_name": target["name"],
                 })
 
-    return {"dataset_id": dataset_id, "relationships": discovered, "scanned_datasets": len(datasets) - 1}
+    scanned = sum(1 for item in datasets if item["id"] != dataset_id and (candidate_dataset_ids is None or item["id"] in candidate_dataset_ids))
+    return {"dataset_id": dataset_id, "relationships": discovered, "scanned_datasets": scanned}
+
+
+def discover_workspace_relationships(workspace_id: str) -> dict:
+    """Discover candidate joins only among datasets in the selected workspace."""
+    from insightflow_ai.services.workspaces import get_workspace
+
+    workspace = get_workspace(workspace_id)
+    dataset_ids = {item["id"] for item in workspace["datasets"]}
+    if len(dataset_ids) < 2:
+        return {"workspace_id": workspace_id, "workspace_name": workspace["name"], "relationships": [], "scanned_datasets": len(dataset_ids), "message": "Add at least two datasets to discover relationships."}
+
+    candidates = []
+    seen = set()
+    for dataset_id in sorted(dataset_ids):
+        result = discover_relationships(dataset_id, candidate_dataset_ids=dataset_ids)
+        for item in result["relationships"]:
+            left = (item["source_dataset_id"], item["source_column"])
+            right = (item["target_dataset_id"], item["target_column"])
+            identity = tuple(sorted((left, right)))
+            if identity not in seen:
+                seen.add(identity)
+                candidates.append(item)
+
+    return {"workspace_id": workspace_id, "workspace_name": workspace["name"], "relationships": candidates, "scanned_datasets": len(dataset_ids), "message": None if candidates else "No likely relationships were found among the datasets in this workspace."}
