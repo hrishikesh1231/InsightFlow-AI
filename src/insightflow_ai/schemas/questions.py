@@ -1,0 +1,18 @@
+"""Schemas for natural-language analytics questions."""
+
+from pydantic import BaseModel, Field
+
+
+class SQLDraftRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=2000)
+
+
+class SQLDraftResponse(BaseModel):
+    workspace_id: str
+    question: str
+    sql: str
+    explanation: str
+    assumptions: list[str]
+    model: str
+    status: str = "draft"
+    execution_enabled: bool = False
