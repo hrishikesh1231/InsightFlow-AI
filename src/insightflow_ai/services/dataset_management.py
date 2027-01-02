@@ -53,6 +53,17 @@ def delete_dataset(dataset_id: str) -> dict:
                 delete(dataset_catalog).where(dataset_catalog.c.dataset_id == dataset_id)
             )
 
+        # Remove workspace references before deleting the dataset registry row.
+        if existing_tables.has_table("workspace_datasets"):
+            workspace_memberships = Table(
+                "workspace_datasets", MetaData(), autoload_with=connection
+            )
+            connection.execute(
+                delete(workspace_memberships).where(
+                    workspace_memberships.c.dataset_id == dataset_id
+                )
+            )
+
         connection.execute(delete(registry).where(registry.c.id == dataset_id))
 
     return {"id": dataset_id, "name": dataset["name"], "table_name": table_name, "deleted": True}
