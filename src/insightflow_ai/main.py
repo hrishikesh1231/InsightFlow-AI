@@ -15,11 +15,13 @@ from insightflow_ai.schemas.datasets import (
     DatasetPreviewResponse,
     DatasetProfileResponse,
     SemanticCatalogResponse,
+    DatasetRelationshipsResponse,
 )
 from insightflow_ai.services.dataset_import import import_public_csv, list_imported_datasets
 from insightflow_ai.services.dataset_management import delete_dataset
 from insightflow_ai.services.dataset_profiling import profile_dataset
 from insightflow_ai.services.semantic_catalog import generate_semantic_catalog, get_semantic_catalog
+from insightflow_ai.services.relationship_discovery import discover_relationships
 
 logger = logging.getLogger(__name__)
 
@@ -170,3 +172,19 @@ def read_semantic_catalog(dataset_id: str) -> SemanticCatalogResponse:
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Semantic catalog is unavailable.") from exc
 
+
+
+@app.post(
+    "/api/v1/datasets/{dataset_id}/relationships/discover",
+    response_model=DatasetRelationshipsResponse,
+    tags=["Relationships"],
+)
+def run_relationship_discovery(dataset_id: str) -> DatasetRelationshipsResponse:
+    """Discover and persist likely relationships to other imported datasets."""
+    try:
+        return DatasetRelationshipsResponse(**discover_relationships(dataset_id))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        logger.exception("Relationship discovery failed for dataset_id=%s", dataset_id)
+        raise HTTPException(status_code=503, detail="Relationship discovery is unavailable.") from exc
