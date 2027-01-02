@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from insightflow_ai.connectors.registry import connector_registry
 from insightflow_ai.database import get_engine
-from insightflow_ai.schemas.questions import SQLDraftRequest, SQLDraftResponse
+from insightflow_ai.schemas.questions import SQLDraftRequest, SQLDraftResponse, SQLExecutionRequest, SQLExecutionResponse
 from insightflow_ai.schemas.datasets import (
     DatasetImportRequest,
     DatasetImportResponse,
@@ -29,6 +29,7 @@ from insightflow_ai.services.relationship_discovery import discover_relationship
 from insightflow_ai.services.workspaces import list_workspaces, create_workspace, get_workspace, add_dataset, remove_dataset
 from insightflow_ai.services.gemini_sql import generate_sql_draft
 from insightflow_ai.services.sql_validation import validate_sql_draft
+from insightflow_ai.services.sql_execution import execute_read_only_query
 
 logger = logging.getLogger(__name__)
 
@@ -258,6 +259,39 @@ async def draft_workspace_sql(workspace_id: str, request: SQLDraftRequest) -> SQ
     except Exception as exc:
         logger.exception("Gemini SQL drafting failed for workspace_id=%s", workspace_id)
         raise HTTPException(status_code=502, detail="Gemini could not generate a SQL draft. Check API configuration and backend logs.") from exc
+
+
+
+@app.post("/api/v1/workspaces/{workspace_id}/sql/execute", response_model=SQLExecutionResponse, tags=["AI Analytics"])
+def execute_workspace_sql(workspace_id: str, request: SQLExecutionRequest) -> SQLExecutionResponse:
+    """Validate and execute one SQL query using the configured read-only database role."""
+    try:
+        workspace = get_workspace(workspace_id)
+        context_datasets = []
+        for dataset in workspace["datasets"]:
+            catalog = get_semantic_catalog(dataset["id"])
+            context_datasets.append({
+                "name": dataset["name"],
+                "table_name": dataset["table_name"],
+                "row_count": dataset["row_count"],
+                "columns": [{"database_name": column["database_name"]} for column in catalog["columns"]],
+            })
+        if not context_datasets:
+            raise HTTPException(status_code=400, detail="This workspace has no datasets.")
+        validation = validate_sql_draft(request.sql, context_datasets)
+        if validation["status"] != "passed":
+            raise HTTPException(status_code=400, detail={"message": "SQL validation failed.", "errors": validation["errors"]})
+        result = execute_read_only_query(request.sql)
+        return SQLExecutionResponse(workspace_id=workspace_id, **result)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Read-only SQL execution failed for workspace_id=%s", workspace_id)
+        raise HTTPException(status_code=500, detail="Query execution failed.") from exc
 
 
 @app.get("/api/v1/workspaces", tags=["Workspaces"])
