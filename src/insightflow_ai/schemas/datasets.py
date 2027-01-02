@@ -96,3 +96,11 @@ class WorkspaceCreateRequest(BaseModel):
 
 class WorkspaceDatasetRequest(BaseModel):
     dataset_id: str = Field(min_length=1, max_length=32)
+
+
+class WorkspaceRelationshipsResponse(BaseModel):
+    workspace_id: str
+    workspace_name: str
+    relationships: list[DatasetRelationshipResponse]
+    scanned_datasets: int
+    message: str | None = None
