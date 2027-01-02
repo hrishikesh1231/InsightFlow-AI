@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowRight, ArrowLeft, BarChart3, Check, ChevronDown, CircleHelp, Clock3, Database, FileSpreadsheet, Globe2, Layers3, LayoutDashboard, LoaderCircle, Plus, RefreshCw, Search, Send, Settings2, ShieldCheck, Sparkles, Table2, Trash2, Save, UploadCloud, X } from "lucide-react";
+import { Activity, ArrowRight, ArrowLeft, BarChart3, Check, ChevronDown, CircleHelp, Clock3, Database, FileSpreadsheet, Globe2, Layers3, LayoutDashboard, LoaderCircle, Plus, Play, RefreshCw, Search, Send, Settings2, ShieldCheck, Sparkles, Table2, Trash2, Save, UploadCloud, X } from "lucide-react";
 import { api } from "./api";
 
 const navItems = [
@@ -338,9 +338,20 @@ function AskPage({ datasets, workspaces, onNavigate }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [phase, setPhase] = useState(0);
+  const [execution, setExecution] = useState(null);
+  const [executing, setExecuting] = useState(false);
+  const [executionError, setExecutionError] = useState("");
   useEffect(() => {
     if (!workspaceId && workspaces.length) setWorkspaceId(workspaces[0].id);
   }, [workspaces, workspaceId]);
+
+  async function runQuery() {
+    if (!result?.sql || result.validation_status !== "passed" || executing) return;
+    setExecuting(true); setExecutionError(""); setExecution(null);
+    try { setExecution(await api.executeWorkspaceSQL(workspaceId, result.sql)); }
+    catch (err) { setExecutionError(err.message || "Query execution failed."); }
+    finally { setExecuting(false); }
+  }
 
   async function ask() {
     if (!workspaceId || question.trim().length < 3 || busy) return;
@@ -398,7 +409,7 @@ function AskPage({ datasets, workspaces, onNavigate }) {
       <div className="sql-draft-explanation"><div className="response-section-label"><Sparkles size={14}/> Explanation</div><p>{result.explanation}</p></div>
       {result.assumptions?.length > 0 && <div className="sql-draft-explanation assumptions-block"><div className="response-section-label"><CircleHelp size={14}/> Assumptions</div><ul>{result.assumptions.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
       <div className={`validation-notice ${result.validation_status === "passed" ? "validation-passed" : result.validation_status === "rejected" ? "validation-rejected" : ""}`}><ShieldCheck size={16}/><div><strong>{result.validation_status === "passed" ? "SQL validation passed" : result.validation_status === "rejected" ? "SQL validation rejected this draft" : "SQL validation not applicable"}</strong><p>{result.validation_status === "passed" ? "The query parsed as one read-only SELECT and its referenced workspace tables and columns were found. This is not a guarantee of correct business logic." : "Review the validation feedback and regenerate the draft if needed."}</p>{result.validation_errors?.length > 0 && <ul>{result.validation_errors.map((item, index) => <li key={index}>{item}</li>)}</ul>}</div></div><div className="execution-notice"><Clock3 size={16}/><div><strong>This query has not been executed</strong><p>Safe database execution, query timeouts and result limits are not implemented yet. No result rows or business conclusions are available.</p></div></div>
-      <div className="result-actions"><button className="secondary-button" onClick={() => { setQuestion(submittedQuestion); setResult(null); }}>Ask a follow-up</button><span>Model: {result.model}</span></div>
+      <div className="result-actions"><div className="result-action-buttons"><button className="secondary-button" onClick={() => { setQuestion(submittedQuestion); setResult(null); setExecution(null); }}>Ask a follow-up</button><button className="primary-button" disabled={result.validation_status !== "passed" || executing || !result.sql} onClick={runQuery}>{executing ? <LoaderCircle className="spin" size={14}/> : <Play size={14}/>} {executing ? "Running query…" : "Run query"}</button></div><span>Model: {result.model}</span></div>{executionError && <div className="alert">{executionError}</div>}{execution && <div className="panel query-results"><div className="table-header"><div><strong>Query results</strong><p className="panel-subtitle">{execution.row_count} rows returned{execution.truncated ? ` · Showing first ${execution.max_rows}` : ""}</p></div><span className="imported-status"><Check size={13}/> Executed read-only</span></div>{execution.columns.length ? <div className="responsive-table"><table><thead><tr>{execution.columns.map(col => <th key={col}>{col}</th>)}</tr></thead><tbody>{execution.rows.map((row, index) => <tr key={index}>{execution.columns.map(col => <td key={col}>{row[col] == null ? "—" : String(row[col])}</td>)}</tr>)}</tbody></table></div> : <div className="relationship-empty">Query completed with no columns or rows.</div>}</div>
     </div>}
 
     {!result && !busy && <div className="section-row"><div><h2>Try asking</h2><p>Choose an example to get started with your dataset.</p></div></div>}
