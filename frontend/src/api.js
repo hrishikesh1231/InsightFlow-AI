@@ -20,6 +20,7 @@ export const api = {
   workspaces: () => request("/api/v1/workspaces"),
   createWorkspace: (data) => request("/api/v1/workspaces", { method: "POST", body: JSON.stringify(data) }),
   workspace: (id) => request(`/api/v1/workspaces/${encodeURIComponent(id)}`),
+  discoverWorkspaceRelationships: (id) => request(`/api/v1/workspaces/${encodeURIComponent(id)}/relationships/discover`, { method: "POST" }),
   addDatasetToWorkspace: (id, datasetId) => request(`/api/v1/workspaces/${encodeURIComponent(id)}/datasets`, { method: "POST", body: JSON.stringify({ dataset_id: datasetId }) }),
   removeDatasetFromWorkspace: (id, datasetId) => request(`/api/v1/workspaces/${encodeURIComponent(id)}/datasets/${encodeURIComponent(datasetId)}`, { method: "DELETE" }),
   profile: (id) => request(`/api/v1/datasets/${encodeURIComponent(id)}/profile`),
