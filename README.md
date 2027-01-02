@@ -9,7 +9,7 @@ InsightFlow AI is an agentic analytics platform intended to connect to different
 - Connector registry with a public CSV URL adapter.
 - Public CSV preview and import endpoints. Imports create uniquely named dataset tables and register dataset metadata.
 - React + Vite frontend with a workspace dashboard, dataset list/details, CSV preview/import flow, and a clearly marked placeholder for the future AI question workflow.
-- Imported CSV values are currently stored as text. Type inference, schema profiling, dataset deletion, BigQuery, semantic metadata, Text-to-SQL, and chart generation are not implemented yet.
+- Imported CSV values are currently stored as text. Dataset profiling, dataset deletion, semantic metadata, workspace management, relationship discovery, and initial Gemini SQL drafting are implemented. BigQuery, safe SQL validation/execution, and chart generation are not implemented yet.
 
 ## Frontend
 
@@ -28,7 +28,7 @@ Run the frontend in a second terminal:
 
 Open the Vite URL shown in the terminal (normally http://localhost:5173). During local development, Vite proxies `/api` and `/health` requests to the FastAPI server at `http://127.0.0.1:8000`. To point the frontend at a separately hosted API, set `VITE_API_BASE_URL` to that API's base URL and configure backend CORS for the frontend origin.
 
-The Ask InsightFlow screen is intentionally a UI placeholder. Natural-language question answering is not implemented or connected yet.
+The Ask InsightFlow screen is connected to the Gemini SQL-draft endpoint; generated SQL remains unexecuted until validation and execution safeguards are added. Natural-language question answering is not implemented or connected yet.
 
 ## Dataset API
 
