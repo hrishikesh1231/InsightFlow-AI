@@ -75,3 +75,32 @@
 .workspace-relationship-action{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 16px;border-top:1px solid var(--border, #e5e7eb)}
 .workspace-relationship-action>div{min-width:0}
 @media(max-width:650px){.workspace-relationship-action{align-items:stretch;flex-direction:column}.workspace-relationship-action button{width:100%;justify-content:center}}
+
+
+/* Gemini SQL draft workspace */
+.ask-workspace-select {
+  width: 100%;
+  max-width: 420px;
+  margin: 18px auto 0;
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid var(--border, #dfe3e8);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+}
+.sql-draft-panel { margin-top: 24px; padding: 22px; }
+.sql-draft-code {
+  overflow-x: auto;
+  padding: 18px;
+  border-radius: 10px;
+  background: #151b28;
+  color: #e8edf7;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.sql-draft-explanation { margin-top: 18px; color: var(--text, inherit); }
+.sql-draft-explanation p { color: var(--muted, #687386); }
+.sql-draft-explanation li { margin: 6px 0; color: var(--muted, #687386); }
