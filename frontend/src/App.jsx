@@ -145,6 +145,15 @@ function Workspaces({ workspaces, datasets, onRefresh }) {
         <button className="secondary-button" disabled={busy || !selectedDatasetId} onClick={addDataset}><Plus size={14}/> Add dataset</button>
       </div>
       {active.datasets?.length ? <div className="workspace-member-list">{active.datasets.map(item => <div key={item.id}><div><strong>{item.name}</strong><small>{item.table_name} · {Number(item.row_count).toLocaleString()} rows</small></div><button className="danger-button" disabled={busy} onClick={() => removeDataset(item.id)}>Remove</button></div>)}</div> : <div className="relationship-empty">No datasets added yet. Add at least two related datasets to prepare for combined analysis.</div>}
+      <div className="workspace-relationship-action">
+        <div><strong>Relationship Discovery</strong><p className="panel-subtitle">Scan only datasets in this workspace and identify likely join keys.</p></div>
+        <button className="secondary-button" disabled={busy || discovering || (active.datasets || []).length < 2} onClick={discoverWorkspaceRelationships}>
+          {discovering ? <LoaderCircle className="spin" size={14}/> : <RefreshCw size={14}/>}
+          {discovering ? "Discovering…" : "Discover relationships"}
+        </button>
+      </div>
+      {relationshipResult && (relationshipResult.relationships.length ? <div className="responsive-table"><table><thead><tr><th>FROM DATASET</th><th>FROM COLUMN</th><th>TO DATASET</th><th>TO COLUMN</th><th>CONFIDENCE</th><th>EVIDENCE</th></tr></thead><tbody>{relationshipResult.relationships.map((item, index) => <tr key={index}><td>{item.source_dataset_name}</td><td><code>{item.source_column}</code></td><td>{item.target_dataset_name}</td><td><code>{item.target_column}</code></td><td><span className="type-pill">{Math.round(item.confidence * 100)}%</span></td><td className="semantic-description">{item.evidence}</td></tr>)}</tbody></table></div> : <div className="relationship-empty">{relationshipResult.message || "No likely relationships found."}</div>)}
+      {relationshipResult && <div className="semantic-footer"><ShieldCheck size={14}/><span>Scanned {relationshipResult.scanned_datasets} workspace datasets. Matches are candidates, not verified foreign keys.</span></div>}
     </div>}
   </>;
 }
