@@ -34,7 +34,7 @@ def validate_sql_draft(sql: str, datasets: list[dict]) -> dict:
 
     forbidden = [node for node in tree.walk() if isinstance(node, FORBIDDEN_NODES)]
     if forbidden:
-        return {"status": "rejected", "errors": [f"Prohibited SQL operation: {type(forbidden[0]).__name__.replace(''','').upper()}."]}
+        return {"status": "rejected", "errors": [f"Prohibited SQL operation: {type(forbidden[0]).__name__.upper()}."]}
 
     schema: dict[str, set[str]] = {}
     for dataset in datasets:
