@@ -378,3 +378,26 @@
 
 **Next**
 - Add SQLGlot validation and database-side read-only protections. Only after those safeguards pass should InsightFlow execute the generated query.
+
+
+### 2027-01-02 — Ask InsightFlow generation and response UX
+
+**Goal**
+- Make the SQL-drafting interaction communicate progress clearly and present the generated draft as an assistant response.
+
+**Changes made**
+- Added a visible in-progress state with three honest stages: understanding the question, generating SQL with Gemini, and preparing the draft.
+- Added a progress indicator and disabled duplicate submissions while a request is pending.
+- Kept the submitted question visible alongside the generated response.
+- Reworked the result panel with a draft-ready status, SQL copy action, explanation, assumptions, model label, and explicit not-executed notice.
+- Added a retry action when the request fails and clearer messaging that SQL validation and execution are not available yet.
+- Added responsive styling for smaller screens.
+
+**Important behaviour**
+- The progress stages are UI feedback, not backend workflow telemetry. The UI does not claim SQL validation or execution has occurred.
+- The SQL remains an untrusted draft. No database query is executed by this change.
+- The progress transition uses a short display timer to avoid an instantaneous loading flash; it does not measure Gemini's internal processing stages.
+
+**Verification**
+- Frontend source and styles committed to `feature/semantic-catalog`.
+- No frontend production build or browser automation was run by the assistant. Pull the branch and verify loading, success, error, retry, copy, and mobile layout locally.
