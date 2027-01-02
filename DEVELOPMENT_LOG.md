@@ -277,3 +277,25 @@
 
 **Next**
 - Test using two datasets with known matching keys (for example, orders and customers); a single Iris dataset should correctly produce no cross-dataset relationships.
+
+
+### 2027-01-02 — Data Workspaces
+
+**Goal**
+- Allow multiple imported datasets to be grouped for future cross-dataset analysis without duplicating source rows.
+
+**Implemented**
+- Added Alembic migration `20270102_0002` for `workspaces` and `workspace_datasets`.
+- Added backend operations to create/list workspaces, read workspace details, add an existing dataset, and remove a dataset.
+- Added REST endpoints under `/api/v1/workspaces`.
+- Added a Data Workspaces navigation page in React with workspace creation, selection, dataset membership management, and refresh.
+- Workspace membership stores dataset IDs; the physical imported dataset table remains the only copy of the source rows.
+
+**Not yet implemented**
+- Workspace-scoped relationship discovery and join graph.
+- Question answering, safe SQL generation/execution, and report output.
+- Workspace deletion and dataset-deletion cleanup for membership records should be added before production use.
+
+**Verification**
+- Changes committed to `feature/semantic-catalog`.
+- No local backend tests, migration against Neon, or frontend production build have been run in this environment. Run the migration before starting the API.
