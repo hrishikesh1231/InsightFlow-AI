@@ -67,7 +67,7 @@ function App() {
             {page === "overview" && <Overview datasets={datasets} loading={loading} error={error} dbStatus={dbStatus} connectors={connectors} onAdd={() => setShowImport(true)} onNavigate={setPage} onRefresh={refresh} />}
             {page === "workspaces" && <Workspaces workspaces={workspaces} datasets={datasets} onRefresh={refresh} />}
             {page === "datasets" && <Datasets datasets={filtered} loading={loading} error={error} search={search} setSearch={setSearch} onAdd={() => setShowImport(true)} onSelect={setSelectedDataset} onRefresh={refresh} />}
-            {page === "ask" && <AskPage datasets={datasets} onNavigate={setPage} />}
+            {page === "ask" && <AskPage datasets={datasets} workspaces={workspaces} onNavigate={setPage} />}
           </>}
         </div>
         <footer><span>InsightFlow AI <span className="footer-dot">·</span> Early development build</span><span><ShieldCheck size={13}/> Your data stays in your database</span></footer>
@@ -330,11 +330,50 @@ function DatasetDetail({ dataset, onBack, onDeleted }) {
   </>;
 }
 
-function AskPage({ datasets, onNavigate }) {
+function AskPage({ datasets, workspaces, onNavigate }) {
+  const [workspaceId, setWorkspaceId] = useState("");
   const [question, setQuestion] = useState("");
-  return <><div className="page-heading"><div><div className="eyebrow">AI ANALYTICS</div><h1>Ask InsightFlow</h1><p>Ask questions about your data in plain English.</p></div><span className="coming-pill"><Sparkles size={14}/> In development</span></div>
-    <div className="ask-card"><div className="ask-orb"><Sparkles size={25}/></div><h2>Your data has answers.</h2><p>We're building the AI workflow that will turn your questions into safe SQL queries and evidence-backed insights.</p><div className="ask-input"><input value={question} onChange={e => setQuestion(e.target.value)} placeholder="e.g. Which products generated the most revenue?"/><button disabled title="Question answering is not implemented yet"><Send size={17}/></button></div><div className="ask-note"><Clock3 size={14}/> Question answering is not connected yet. This box is a preview, not a working chatbot.</div></div>
-    <div className="section-row"><div><h2>What you'll be able to ask</h2><p>Example questions once the analytics engine is implemented.</p></div></div><div className="example-grid"><button onClick={() => setQuestion("Show me the number of records in each dataset.")}> <BarChart3 size={17}/> Show dataset record counts <ArrowRight size={14}/></button><button onClick={() => setQuestion("Which columns have missing values?")}> <Table2 size={17}/> Find missing values <ArrowRight size={14}/></button><button onClick={() => setQuestion("Show trends over time.")}> <Activity size={17}/> Find trends over time <ArrowRight size={14}/></button></div>
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!workspaceId && workspaces.length) setWorkspaceId(workspaces[0].id);
+  }, [workspaces, workspaceId]);
+
+  async function ask() {
+    if (!workspaceId || question.trim().length < 3) return;
+    setBusy(true); setError(""); setResult(null);
+    try { setResult(await api.draftWorkspaceSQL(workspaceId, question.trim())); }
+    catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  return <>
+    <div className="page-heading"><div><div className="eyebrow">GEMINI-POWERED SQL DRAFTING</div><h1>Ask InsightFlow</h1><p>Describe the analysis you need. Gemini will draft SQL using your workspace metadata.</p></div><span className="coming-pill"><Sparkles size={14}/> SQL draft preview</span></div>
+    <div className="ask-card">
+      <div className="ask-orb"><Sparkles size={25}/></div><h2>Ask your data a question.</h2>
+      <p>Select a workspace and describe the result you want. Your source rows are not included in the Gemini prompt; only schema and semantic metadata are sent.</p>
+      <select className="ask-workspace-select" value={workspaceId} onChange={e => { setWorkspaceId(e.target.value); setResult(null); }} disabled={!workspaces.length}>
+        <option value="">Select a workspace…</option>
+        {workspaces.map(item => <option key={item.id} value={item.id}>{item.name} · {item.dataset_count} datasets</option>)}
+      </select>
+      <div className="ask-input"><input value={question} onChange={e => setQuestion(e.target.value)} onKeyDown={e => { if (e.key === "Enter") ask(); }} placeholder="e.g. What is the average sepal length for each species?"/><button disabled={busy || !workspaceId || question.trim().length < 3} onClick={ask}>{busy ? <LoaderCircle className="spin" size={17}/> : <Send size={17}/>}</button></div>
+      {error && <div className="alert">{error}</div>}
+      {!workspaces.length && <div className="ask-note">Create a workspace and add at least one dataset before asking a question. <button onClick={() => onNavigate("workspaces")}>Open workspaces</button></div>}
+      <div className="ask-note"><ShieldCheck size={14}/> SQL is only drafted at this stage. It is not validated or executed.</div>
+    </div>
+    {result && <div className="panel sql-draft-panel">
+      <div className="table-header"><div><strong>Generated SQL draft</strong><p className="panel-subtitle">Model: {result.model} · Status: draft · Execution disabled</p></div><span className="type-pill">Not executed</span></div>
+      {result.sql ? <pre className="sql-draft-code"><code>{result.sql}</code></pre> : <div className="relationship-empty">Gemini could not draft a query from the available metadata.</div>}
+      <div className="sql-draft-explanation"><strong>Explanation</strong><p>{result.explanation}</p></div>
+      {result.assumptions?.length > 0 && <div className="sql-draft-explanation"><strong>Assumptions</strong><ul>{result.assumptions.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
+    </div>}
+    <div className="section-row"><div><h2>Try an example</h2><p>Choose a prompt to populate the question box.</p></div></div>
+    <div className="example-grid">
+      <button onClick={() => setQuestion("What is the average sepal length for each species?")}><BarChart3 size={17}/> Average a measure by category <ArrowRight size={14}/></button>
+      <button onClick={() => setQuestion("Show the number of records in this dataset.")}><Table2 size={17}/> Count dataset records <ArrowRight size={14}/></button>
+      <button onClick={() => setQuestion("Which columns contain missing values?")}><Activity size={17}/> Inspect missing values <ArrowRight size={14}/></button>
+    </div>
     {!datasets.length && <div className="hint-banner">First, <button onClick={() => onNavigate("datasets")}>import a dataset</button> so InsightFlow has data to analyse.</div>}
   </>;
 }
