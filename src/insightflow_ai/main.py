@@ -28,6 +28,7 @@ from insightflow_ai.services.semantic_catalog import generate_semantic_catalog, 
 from insightflow_ai.services.relationship_discovery import discover_relationships, discover_workspace_relationships
 from insightflow_ai.services.workspaces import list_workspaces, create_workspace, get_workspace, add_dataset, remove_dataset
 from insightflow_ai.services.gemini_sql import generate_sql_draft
+from insightflow_ai.services.sql_validation import validate_sql_draft
 
 logger = logging.getLogger(__name__)
 
@@ -240,7 +241,14 @@ async def draft_workspace_sql(workspace_id: str, request: SQLDraftRequest) -> SQ
             request.question,
             {"workspace_name": workspace["name"], "datasets": context_datasets},
         )
-        return SQLDraftResponse(workspace_id=workspace_id, question=request.question, **result)
+        validation = validate_sql_draft(result["sql"], context_datasets)
+        return SQLDraftResponse(
+            workspace_id=workspace_id,
+            question=request.question,
+            validation_status=validation["status"],
+            validation_errors=validation["errors"],
+            **result,
+        )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
