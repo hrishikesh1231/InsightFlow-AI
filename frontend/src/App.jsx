@@ -52,7 +52,7 @@ function App() {
       <aside className="sidebar">
         <div className="brand"><div className="brand-mark"><Activity size={20} /></div><div><strong>insightflow<span>.ai</span></strong><small>INTELLIGENCE WORKSPACE</small></div></div>
         <div className="workspace-label">WORKSPACE</div>
-        <nav>{navItems.map(({ id, label, icon: Icon }) => <button key={id} className={`nav-item ${page === id ? "active" : ""}`} onClick={() => setPage(id)}><Icon size={18} />{label}{id === "ask" && <span className="soon">SOON</span>}</button>)}</nav>
+        <nav>{navItems.map(({ id, label, icon: Icon }) => <button key={id} className={`nav-item ${page === id ? "active" : ""}`} onClick={() => setPage(id)}><Icon size={18} />{label}{id === "ask" && <span className="soon">BETA</span>}</button>)}</nav>
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><CircleHelp size={17} /></div><strong>Building your data workspace</strong><p>Connect a dataset to start exploring your business data.</p><button onClick={() => setShowImport(true)}>Add a dataset <ArrowRight size={14}/></button></div>
           <button className="nav-item muted"><Settings2 size={18}/> Settings <span className="soon">SOON</span></button>
