@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from insightflow_ai.connectors.registry import connector_registry
 from insightflow_ai.database import get_engine
+from insightflow_ai.schemas.questions import SQLDraftRequest, SQLDraftResponse
 from insightflow_ai.schemas.datasets import (
     DatasetImportRequest,
     DatasetImportResponse,
@@ -26,6 +27,7 @@ from insightflow_ai.services.dataset_profiling import profile_dataset
 from insightflow_ai.services.semantic_catalog import generate_semantic_catalog, get_semantic_catalog
 from insightflow_ai.services.relationship_discovery import discover_relationships, discover_workspace_relationships
 from insightflow_ai.services.workspaces import list_workspaces, create_workspace, get_workspace, add_dataset, remove_dataset
+from insightflow_ai.services.gemini_sql import generate_sql_draft
 
 logger = logging.getLogger(__name__)
 
@@ -206,6 +208,48 @@ def run_workspace_relationship_discovery(workspace_id: str) -> WorkspaceRelation
     except SQLAlchemyError as exc:
         logger.exception("Workspace relationship discovery failed for workspace_id=%s", workspace_id)
         raise HTTPException(status_code=503, detail="Workspace relationship discovery is unavailable.") from exc
+
+
+@app.post("/api/v1/workspaces/{workspace_id}/sql/draft", response_model=SQLDraftResponse, tags=["AI Analytics"])
+async def draft_workspace_sql(workspace_id: str, request: SQLDraftRequest) -> SQLDraftResponse:
+    """Generate a SQL draft from workspace metadata. This endpoint never executes SQL."""
+    try:
+        workspace = get_workspace(workspace_id)
+        context_datasets = []
+        for dataset in workspace["datasets"]:
+            catalog = get_semantic_catalog(dataset["id"])
+            context_datasets.append({
+                "name": dataset["name"],
+                "table_name": dataset["table_name"],
+                "row_count": dataset["row_count"],
+                "columns": [
+                    {
+                        "database_name": column["database_name"],
+                        "original_name": column["name"],
+                        "business_name": column.get("business_name"),
+                        "description": column.get("description"),
+                        "semantic_type": column.get("semantic_type"),
+                        "inferred_type": column.get("inferred_type"),
+                    }
+                    for column in catalog["columns"]
+                ],
+            })
+        if not context_datasets:
+            raise HTTPException(status_code=400, detail="Add at least one dataset to this workspace before asking a question.")
+        result = await generate_sql_draft(
+            request.question,
+            {"workspace_name": workspace["name"], "datasets": context_datasets},
+        )
+        return SQLDraftResponse(workspace_id=workspace_id, question=request.question, **result)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Gemini SQL drafting failed for workspace_id=%s", workspace_id)
+        raise HTTPException(status_code=502, detail="Gemini could not generate a SQL draft. Check API configuration and backend logs.") from exc
 
 
 @app.get("/api/v1/workspaces", tags=["Workspaces"])
