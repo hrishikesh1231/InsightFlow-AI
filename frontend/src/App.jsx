@@ -159,6 +159,8 @@ function ImportModal({ onClose, onImported }) {
 function DatasetDetail({ dataset, onBack, onDeleted }) {
   const [profile, setProfile] = useState(null);
   const [semanticCatalog, setSemanticCatalog] = useState(null);
+  const [relationshipResult, setRelationshipResult] = useState(null);
+  const [discoveringRelationships, setDiscoveringRelationships] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
@@ -177,6 +179,19 @@ function DatasetDetail({ dataset, onBack, onDeleted }) {
       .finally(() => { if (active) setLoadingDetail(false); });
     return () => { active = false; };
   }, [dataset.id, dataset.name]);
+
+  async function runRelationshipDiscovery() {
+    setDiscoveringRelationships(true);
+    setError("");
+    try {
+      const result = await api.discoverRelationships(dataset.id);
+      setRelationshipResult(result);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDiscoveringRelationships(false);
+    }
+  }
 
   async function removeDataset() {
     const confirmed = window.confirm(`Permanently delete "${dataset.name}" and its imported table? This cannot be undone.`);
@@ -212,6 +227,19 @@ function DatasetDetail({ dataset, onBack, onDeleted }) {
         <div className="responsive-table"><table><thead><tr><th>DATABASE COLUMN</th><th>BUSINESS NAME</th><th>DESCRIPTION</th><th>SEMANTIC TYPE</th><th>LOGICAL TYPE</th><th>SYNONYMS</th></tr></thead><tbody>{semanticCatalog.columns.map(column => <tr key={column.database_name}><td><code>{column.database_name}</code></td><td>{column.business_name || column.name}</td><td className="semantic-description">{column.description || "—"}</td><td><span className="type-pill">{column.semantic_type || "unknown"}</span></td><td>{column.inferred_type}</td><td className="semantic-description">{column.synonyms?.length ? column.synonyms.join(", ") : "—"}</td></tr>)}</tbody></table></div>
         <div className="semantic-footer"><Sparkles size={14}/><span>AI-assisted editing is planned. No semantic metadata is changed from this screen yet.</span></div>
       </div>}
+      <div className="panel workspace-panel relationship-panel">
+        <div className="table-header">
+          <div><strong>Relationship Discovery</strong><p className="panel-subtitle">Find likely join paths between this dataset and other imported datasets using column naming and sampled value evidence.</p></div>
+          <button className="secondary-button" onClick={runRelationshipDiscovery} disabled={discoveringRelationships}>
+            {discoveringRelationships ? <LoaderCircle className="spin" size={14}/> : <RefreshCw size={14}/>}
+            {discoveringRelationships ? "Scanning…" : "Discover relationships"}
+          </button>
+        </div>
+        {!relationshipResult ? <div className="relationship-empty">Run discovery to inspect possible joins. This scan does not modify your source data.</div> :
+          relationshipResult.relationships.length ? <div className="responsive-table"><table><thead><tr><th>SOURCE COLUMN</th><th>RELATED DATASET</th><th>TARGET COLUMN</th><th>CONFIDENCE</th><th>VALUE COVERAGE</th><th>EVIDENCE</th></tr></thead><tbody>{relationshipResult.relationships.map((item, index) => <tr key={index}><td><code>{item.source_column}</code></td><td>{item.target_dataset_name}</td><td><code>{item.target_column}</code></td><td><span className="type-pill">{Math.round(item.confidence * 100)}%</span></td><td>{Math.round(item.overlap_ratio * 100)}%</td><td className="semantic-description">{item.evidence}</td></tr>)}</tbody></table></div> :
+          <div className="relationship-empty">No likely relationships found across {relationshipResult.scanned_datasets} other imported dataset(s). This is expected if only one dataset is connected or no compatible keys exist.</div>}
+        <div className="semantic-footer"><ShieldCheck size={14}/><span>Heuristic suggestions only. Confirm relationships before using them to generate production SQL.</span></div>
+      </div>
       <div className="source-url"><small>ORIGINAL SOURCE</small><p>{dataset.source_url}</p></div>
     </>}
   </>;
