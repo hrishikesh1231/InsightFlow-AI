@@ -109,8 +109,14 @@ function Workspaces({ workspaces, datasets, onRefresh }) {
   }
   async function removeDataset(id) {
     setBusy(true); setError("");
-    try { setActive(await api.removeDatasetFromWorkspace(active.id, id)); await onRefresh(); }
+    try { setActive(await api.removeDatasetFromWorkspace(active.id, id)); setRelationshipResult(null); await onRefresh(); }
     catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  async function discoverWorkspaceRelationships() {
+    if (!active) return;
+    setDiscovering(true); setError(""); setRelationshipResult(null);
+    try { setRelationshipResult(await api.discoverWorkspaceRelationships(active.id)); }
+    catch (err) { setError(err.message); } finally { setDiscovering(false); }
   }
   const memberIds = new Set((active?.datasets || []).map(item => item.id));
   return <>
