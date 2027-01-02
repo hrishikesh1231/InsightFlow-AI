@@ -86,6 +86,8 @@ function Workspaces({ workspaces, datasets, onRefresh }) {
   const [active, setActive] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [relationshipResult, setRelationshipResult] = useState(null);
+  const [discovering, setDiscovering] = useState(false);
 
   async function createWorkspace() {
     if (!name.trim()) return;
