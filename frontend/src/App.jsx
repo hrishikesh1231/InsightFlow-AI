@@ -334,46 +334,75 @@ function AskPage({ datasets, workspaces, onNavigate }) {
   const [workspaceId, setWorkspaceId] = useState("");
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState(null);
+  const [submittedQuestion, setSubmittedQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [phase, setPhase] = useState(0);
   useEffect(() => {
     if (!workspaceId && workspaces.length) setWorkspaceId(workspaces[0].id);
   }, [workspaces, workspaceId]);
 
   async function ask() {
-    if (!workspaceId || question.trim().length < 3) return;
-    setBusy(true); setError(""); setResult(null);
-    try { setResult(await api.draftWorkspaceSQL(workspaceId, question.trim())); }
-    catch (err) { setError(err.message); }
-    finally { setBusy(false); }
+    if (!workspaceId || question.trim().length < 3 || busy) return;
+    const prompt = question.trim();
+    setBusy(true); setError(""); setResult(null); setSubmittedQuestion(prompt); setPhase(1);
+    const phaseTimer = window.setTimeout(() => setPhase(2), 650);
+    try {
+      const draft = await api.draftWorkspaceSQL(workspaceId, prompt);
+      setPhase(3);
+      setResult(draft);
+      setQuestion("");
+    } catch (err) {
+      setError(err.message || "We couldn't generate a SQL draft. Please try again.");
+    } finally {
+      window.clearTimeout(phaseTimer);
+      setBusy(false);
+    }
   }
 
+  const examples = [
+    ["Average a measure by category", "What is the average sepal length for each species?", BarChart3],
+    ["Count records by category", "How many records belong to each species?", Table2],
+    ["Find the largest values", "Show the 10 flowers with the largest petal width.", Activity]
+  ];
+
   return <>
-    <div className="page-heading"><div><div className="eyebrow">GEMINI-POWERED SQL DRAFTING</div><h1>Ask InsightFlow</h1><p>Describe the analysis you need. Gemini will draft SQL using your workspace metadata.</p></div><span className="coming-pill"><Sparkles size={14}/> SQL draft preview</span></div>
-    <div className="ask-card">
-      <div className="ask-orb"><Sparkles size={25}/></div><h2>Ask your data a question.</h2>
-      <p>Select a workspace and describe the result you want. Your source rows are not included in the Gemini prompt; only schema and semantic metadata are sent.</p>
-      <select className="ask-workspace-select" value={workspaceId} onChange={e => { setWorkspaceId(e.target.value); setResult(null); }} disabled={!workspaces.length}>
+    <div className="page-heading"><div><div className="eyebrow">GEMINI-POWERED SQL DRAFTING</div><h1>Ask InsightFlow</h1><p>Ask a business question in plain English. InsightFlow turns it into a SQL draft using your workspace context.</p></div><span className="coming-pill"><Sparkles size={14}/> AI assistant · Beta</span></div>
+    <div className="ask-card ask-composer">
+      <div className="ask-orb"><Sparkles size={25}/></div><h2>What would you like to understand?</h2>
+      <p>Choose a workspace and ask a question about its data. Only schema and semantic metadata are sent to Gemini, not your source rows.</p>
+      <select className="ask-workspace-select" value={workspaceId} onChange={e => { setWorkspaceId(e.target.value); setResult(null); setError(""); }} disabled={!workspaces.length || busy}>
         <option value="">Select a workspace…</option>
         {workspaces.map(item => <option key={item.id} value={item.id}>{item.name} · {item.dataset_count} datasets</option>)}
       </select>
-      <div className="ask-input"><input value={question} onChange={e => setQuestion(e.target.value)} onKeyDown={e => { if (e.key === "Enter") ask(); }} placeholder="e.g. What is the average sepal length for each species?"/><button disabled={busy || !workspaceId || question.trim().length < 3} onClick={ask}>{busy ? <LoaderCircle className="spin" size={17}/> : <Send size={17}/>}</button></div>
-      {error && <div className="alert">{error}</div>}
+      <div className="ask-input"><input value={question} disabled={busy} onChange={e => setQuestion(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } }} placeholder="e.g. What is the average sepal length for each species?"/><button aria-label="Generate SQL draft" disabled={busy || !workspaceId || question.trim().length < 3} onClick={ask}>{busy ? <LoaderCircle className="spin" size={17}/> : <Send size={17}/>}</button></div>
+      <div className="ask-composer-foot"><span><ShieldCheck size={13}/> Your source rows are not sent to Gemini</span><span>Press Enter to ask</span></div>
+      {error && <div className="alert ask-error"><strong>Couldn't generate your draft.</strong><span>{error}</span><button className="secondary-button" onClick={ask} disabled={busy || !workspaceId || submittedQuestion.length < 3}>Try again</button></div>}
       {!workspaces.length && <div className="ask-note">Create a workspace and add at least one dataset before asking a question. <button onClick={() => onNavigate("workspaces")}>Open workspaces</button></div>}
-      <div className="ask-note"><ShieldCheck size={14}/> SQL is only drafted at this stage. It is not validated or executed.</div>
     </div>
-    {result && <div className="panel sql-draft-panel">
-      <div className="table-header"><div><strong>Generated SQL draft</strong><p className="panel-subtitle">Model: {result.model} · Status: draft · Execution disabled</p></div><span className="type-pill">Not executed</span></div>
-      {result.sql ? <pre className="sql-draft-code"><code>{result.sql}</code></pre> : <div className="relationship-empty">Gemini could not draft a query from the available metadata.</div>}
-      <div className="sql-draft-explanation"><strong>Explanation</strong><p>{result.explanation}</p></div>
-      {result.assumptions?.length > 0 && <div className="sql-draft-explanation"><strong>Assumptions</strong><ul>{result.assumptions.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
+
+    {busy && <div className="panel generation-panel" aria-live="polite">
+      <div className="generation-heading"><div className="generation-icon"><Sparkles size={18}/></div><div><strong>Generating your SQL draft</strong><p>InsightFlow is working on your question.</p></div><LoaderCircle className="spin generation-spinner" size={19}/></div>
+      <div className="generation-steps">
+        <div className={phase >= 1 ? "complete" : ""}><span>{phase > 1 ? <Check size={13}/> : "1"}</span><div><strong>Understanding your question</strong><small>Reading the request and workspace context</small></div></div>
+        <div className={phase >= 2 ? "active" : ""}><span>{phase > 2 ? <Check size={13}/> : "2"}</span><div><strong>Generating SQL with Gemini</strong><small>Using available tables, columns and semantic metadata</small></div></div>
+        <div><span>3</span><div><strong>Preparing your draft</strong><small>Formatting the generated SQL and explanation</small></div></div>
+      </div>
+      <div className="generation-progress"><span/></div>
     </div>}
-    <div className="section-row"><div><h2>Try an example</h2><p>Choose a prompt to populate the question box.</p></div></div>
-    <div className="example-grid">
-      <button onClick={() => setQuestion("What is the average sepal length for each species?")}><BarChart3 size={17}/> Average a measure by category <ArrowRight size={14}/></button>
-      <button onClick={() => setQuestion("Show the number of records in this dataset.")}><Table2 size={17}/> Count dataset records <ArrowRight size={14}/></button>
-      <button onClick={() => setQuestion("Which columns contain missing values?")}><Activity size={17}/> Inspect missing values <ArrowRight size={14}/></button>
-    </div>
+
+    {result && <div className="panel sql-draft-panel ask-result">
+      <div className="result-topline"><div className="result-title-icon"><Sparkles size={17}/></div><div><div className="eyebrow">INSIGHTFLOW RESPONSE</div><h2>SQL draft ready</h2><p className="panel-subtitle">Generated for: “{submittedQuestion}”</p></div><span className="draft-status"><span/> Draft ready</span></div>
+      <div className="result-status-row"><span><Check size={13}/> Gemini response received</span><span><Clock3 size={13}/> Not executed</span><span><ShieldCheck size={13}/> Read-only draft</span></div>
+      {result.sql ? <><div className="sql-section-heading"><strong>Generated SQL</strong><button className="copy-sql-button" onClick={() => navigator.clipboard?.writeText(result.sql)}><FileSpreadsheet size={13}/> Copy SQL</button></div><pre className="sql-draft-code"><code>{result.sql}</code></pre></> : <div className="relationship-empty">Gemini could not draft a query from the available metadata.</div>}
+      <div className="sql-draft-explanation"><div className="response-section-label"><Sparkles size={14}/> Explanation</div><p>{result.explanation}</p></div>
+      {result.assumptions?.length > 0 && <div className="sql-draft-explanation assumptions-block"><div className="response-section-label"><CircleHelp size={14}/> Assumptions</div><ul>{result.assumptions.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
+      <div className="execution-notice"><ShieldCheck size={16}/><div><strong>This query has not been run</strong><p>SQL validation and safe read-only execution are the next steps. No result rows or business conclusions are available yet.</p></div></div>
+      <div className="result-actions"><button className="secondary-button" onClick={() => { setQuestion(submittedQuestion); setResult(null); }}>Ask a follow-up</button><span>Model: {result.model}</span></div>
+    </div>}
+
+    {!result && !busy && <div className="section-row"><div><h2>Try asking</h2><p>Choose an example to get started with your dataset.</p></div></div>}
+    {!result && !busy && <div className="example-grid">{examples.map(([label, prompt, Icon]) => <button key={label} onClick={() => setQuestion(prompt)}><Icon size={17}/><span>{label}</span><ArrowRight size={14}/></button>)}</div>}
     {!datasets.length && <div className="hint-banner">First, <button onClick={() => onNavigate("datasets")}>import a dataset</button> so InsightFlow has data to analyse.</div>}
   </>;
 }
