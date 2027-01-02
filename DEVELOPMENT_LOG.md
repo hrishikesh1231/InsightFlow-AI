@@ -346,3 +346,35 @@
 **Verification**
 - Frontend and development log changes committed on `feature/semantic-catalog`.
 - No local React build or browser test was run from this environment.
+
+
+### 2027-01-02 — Gemini integration and first SQL drafting workflow
+
+**Goal**
+- Connect InsightFlow AI to the user's chosen Gemini API provider and make the Ask InsightFlow screen produce a SQL draft for a selected data workspace.
+
+**Changes made**
+- Added the official `google-genai` Python SDK dependency.
+- Added `GEMINI_API_KEY` and configurable `GEMINI_MODEL` settings. The default model is `gemini-3.8-flash`; it can be overridden in the local environment.
+- Added a Gemini service that sends the user's question plus workspace schema and semantic metadata and requests structured JSON containing SQL, explanation, and assumptions.
+- Added POST `/api/v1/workspaces/{workspace_id}/sql/draft`.
+- Connected the React Ask InsightFlow screen to workspace selection and the SQL-draft endpoint.
+- The Gemini prompt receives schema, row counts, inferred logical types, and semantic descriptions. It does not include profiled sample values or raw dataset rows.
+- Added a visible warning that generated SQL is a draft only and is not validated or executed.
+
+**Safety boundary**
+- This milestone does not execute model-generated SQL. The generated statement is untrusted output.
+- SQL parsing/allowlist validation, read-only database execution, query timeout, and result presentation must be implemented before any execution feature is enabled.
+- Gemini free-tier quotas, model availability, and data-use terms are controlled by Google and may change. Do not send confidential business metadata without reviewing the provider's terms and the user's data policy.
+
+**Local setup**
+- Add `GEMINI_API_KEY` to the backend `.env` file. Never commit the actual key.
+- Run `uv sync` to install `google-genai`.
+- Restart FastAPI, then open Ask InsightFlow, select a workspace, and submit a question.
+
+**Verification status**
+- Source changes committed to `feature/semantic-catalog`.
+- No Gemini API call, Python test suite, frontend production build, or live Neon integration test was run in this environment. The configured model name must be confirmed as available to the user's AI Studio API key.
+
+**Next**
+- Add SQLGlot validation and database-side read-only protections. Only after those safeguards pass should InsightFlow execute the generated query.
